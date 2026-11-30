@@ -406,6 +406,7 @@ const Map<String, String> enTranslations = {
   "과정을 선택해주세요.": "Please choose a course.",
   "교원/운영시스템 소개": "Teachers and how we run",
   "새 알림이 없습니다.": "No new alerts.",
+  "알림이 없습니다.": "No alerts.",
   "자료 제공: 비전유학": "Source: Vision Study Abroad",
   "정보를 입력해주세요.": "Please fill in the information.",
   "중등부 프로그램 개요": "Middle school program overview",
