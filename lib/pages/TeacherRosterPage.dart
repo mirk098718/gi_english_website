@@ -15,6 +15,7 @@ import 'package:gi_english_website/pages/AdminTeacherScheduleTab.dart';
 import 'package:gi_english_website/widget/AdminContentWidth.dart';
 import 'package:gi_english_website/widget/TeacherMonthLessonSummary.dart';
 import 'package:gi_english_website/widget/LessonRatingPromptHost.dart';
+import 'package:gi_english_website/widget/DirectMessageDialog.dart';
 import 'package:gi_english_website/widget/NotificationBellButton.dart';
 import 'package:gi_english_website/widget/PackageHistorySection.dart';
 import 'package:gi_english_website/widget/SiteLogoButton.dart';
@@ -987,6 +988,42 @@ class _TeacherRosterViewState extends State<TeacherRosterView> {
                     color: Palette.grey600),
               ),
               children: [
+                if (_canWrite && memberId.isNotEmpty) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () async {
+                        final ok = await DirectMessageDialog.show(
+                          context,
+                          toUserId: memberId,
+                          toDisplayName:
+                              name.isEmpty ? (email.isEmpty ? tr(context, '수강생') : email) : name,
+                        );
+                        if (!mounted || !ok) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              tr(context, '메시지를 보냈습니다. 수강생 알림 종에서 확인할 수 있습니다.'),
+                              style: const TextStyle(fontFamily: 'NotoSansKR'),
+                            ),
+                            backgroundColor: Palette.success,
+                          ),
+                        );
+                      },
+                      icon: Icon(Icons.mail_outline,
+                          size: 16, color: Palette.secondaryDark),
+                      label: Text(
+                        tr(context, '수강생에게 메시지'),
+                        style: TextStyle(
+                          fontFamily: 'NotoSansKR',
+                          fontSize: 13,
+                          color: Palette.secondaryDark,
+                        ),
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: 8),
+                ],
                 if (_teacherUid.isNotEmpty)
                   TeacherStudentNoteField(
                     teacherId: _teacherUid,

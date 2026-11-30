@@ -69,6 +69,8 @@ class SiteAlertCenter extends ChangeNotifier {
     final viewerUid = await _viewerUid();
     if (viewerUid.isEmpty) return;
     _isStaff = await AuthService.isStaff();
+    // 로그인 직후 14일 지난 알림을 먼저 정리한다.
+    unawaited(NotificationService.purgeExpired(userId: viewerUid));
     _noteSub = NotificationService.watchMine(userId: viewerUid)
         .listen(_onServer, onError: (_) {});
     _poll = Timer.periodic(const Duration(seconds: 20), (_) => _refreshLocal());
@@ -199,6 +201,7 @@ class SiteAlertCenter extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 알림을 목록에서 없앤다. 서버 알림은 문서를 삭제한다.
   Future<void> dismiss(AppNotification item) async {
     if (item.id.startsWith('local_')) {
       _dismissedLocal.add(item.id);
@@ -209,10 +212,15 @@ class SiteAlertCenter extends ChangeNotifier {
             'site_alert_dismissed', _dismissedLocal.toList());
       } catch (_) {}
     } else {
-      await NotificationService.markRead(item.id);
-      _server = _server
-          .map((n) => n.id == item.id ? n.copyWith(read: true) : n)
-          .toList();
+      final ok = await NotificationService.delete(item.id);
+      if (!ok) {
+        await NotificationService.markRead(item.id);
+        _server = _server
+            .map((n) => n.id == item.id ? n.copyWith(read: true) : n)
+            .toList();
+      } else {
+        _server = _server.where((n) => n.id != item.id).toList();
+      }
     }
     _knownIds.remove(item.id);
     notifyListeners();

@@ -12,8 +12,8 @@ import 'package:gi_english_website/util/AuthService.dart';
 import 'package:gi_english_website/util/EnrollmentService.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/MyWidget.dart';
-import 'package:gi_english_website/util/NotificationService.dart';
 import 'package:gi_english_website/util/Palette.dart';
+import 'package:gi_english_website/widget/DirectMessageDialog.dart';
 import 'package:gi_english_website/util/PhoneUtil.dart';
 import 'package:gi_english_website/widget/MainTeacherChange.dart';
 import 'package:gi_english_website/widget/MobileSchoolLayout.dart';
@@ -35,7 +35,6 @@ class SchoolOnlineClassroomPage extends StatefulWidget {
 
 class _SchoolOnlineClassroomPageState extends State<SchoolOnlineClassroomPage> {
   List<EnrollmentRecord> _myEnrollments = [];
-  List<AppNotification> _notifications = [];
   Map<String, dynamic>? _member;
   String _memberPhone = '';
   bool _isLoading = true;
@@ -51,7 +50,6 @@ class _SchoolOnlineClassroomPageState extends State<SchoolOnlineClassroomPage> {
       if (user == null) {
         setState(() {
           _myEnrollments = [];
-          _notifications = [];
           _member = null;
           _memberPhone = '';
           _isLoading = false;
@@ -71,7 +69,6 @@ class _SchoolOnlineClassroomPageState extends State<SchoolOnlineClassroomPage> {
     if (!mounted) return;
     setState(() {
       _myEnrollments = [];
-      _notifications = [];
       _member = null;
       _memberPhone = '';
       _isLoading = false;
@@ -89,11 +86,9 @@ class _SchoolOnlineClassroomPageState extends State<SchoolOnlineClassroomPage> {
     await AuthService.syncMainTeacherAssignments();
     final enrollments = await EnrollmentService.myEnrollments();
     final member = await AuthService.currentMemberDoc();
-    final notifications = await NotificationService.listMine();
     if (!mounted) return;
     setState(() {
       _myEnrollments = enrollments;
-      _notifications = notifications;
       _member = member;
       _memberPhone = member?['phone']?.toString() ?? '';
       _isLoading = false;
@@ -189,75 +184,38 @@ class _SchoolOnlineClassroomPageState extends State<SchoolOnlineClassroomPage> {
     );
   }
 
-  List<Widget> _notificationCards() {
-    final unread = _notifications.where((item) => !item.read).toList();
-    if (unread.isEmpty) return const [];
-    return [
-      ...unread.take(5).map((item) => Container(
-            width: double.maxFinite,
-            margin: EdgeInsets.only(bottom: 10),
-            padding: EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Palette.secondary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Palette.secondary.withValues(alpha: 0.25)),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.notifications_active_outlined,
-                    color: Palette.secondaryDark, size: 20),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(item.title,
-                          style: TextStyle(
-                              fontFamily: "NotoSansKR",
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13)),
-                      SizedBox(height: 4),
-                      Text(item.body,
-                          style: TextStyle(
-                              fontFamily: "NotoSansKR",
-                              fontSize: 13,
-                              height: 1.45,
-                              color: Palette.grey700)),
-                    ],
-                  ),
-                ),
-                TextButton(
-                  onPressed: () async {
-                    await NotificationService.markRead(item.id);
-                    if (!mounted) return;
-                    setState(() {
-                      _notifications = _notifications
-                          .map((n) => n.id == item.id
-                              ? AppNotification(
-                                  id: n.id,
-                                  userId: n.userId,
-                                  title: n.title,
-                                  body: n.body,
-                                  type: n.type,
-                                  bookingId: n.bookingId,
-                                  read: true,
-                                  createdAt: n.createdAt,
-                                )
-                              : n)
-                          .toList();
-                    });
-                  },
-                  child: Text(tr(context, "확인"),
-                      style: TextStyle(
-                          fontFamily: "NotoSansKR",
-                          color: Palette.secondaryDark)),
-                ),
-              ],
-            ),
-          )),
-      SizedBox(height: 8),
-    ];
+  Future<void> _messageTeacher(EnrollmentRecord enrollment) async {
+    final teacherUid = enrollment.nativeTeacher?.accountUid.isNotEmpty == true
+        ? enrollment.nativeTeacher!.accountUid
+        : (enrollment.nativeTeacherUid.isNotEmpty
+            ? enrollment.nativeTeacherUid
+            : (_member?['teacherId']?.toString() ?? ''));
+    if (teacherUid.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr(context, '아직 배정된 메인 강사가 없습니다.'),
+              style: const TextStyle(fontFamily: 'NotoSansKR')),
+          backgroundColor: Palette.danger,
+        ),
+      );
+      return;
+    }
+    final teacherName = enrollment.nativeTeacher?.name.trim().isNotEmpty == true
+        ? enrollment.nativeTeacher!.name.trim()
+        : tr(context, '강사');
+    final ok = await DirectMessageDialog.show(
+      context,
+      toUserId: teacherUid,
+      toDisplayName: teacherName,
+    );
+    if (!mounted || !ok) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(tr(context, '메시지를 보냈습니다. 강사 알림 종에서 확인할 수 있습니다.'),
+            style: const TextStyle(fontFamily: 'NotoSansKR')),
+        backgroundColor: Palette.success,
+      ),
+    );
   }
 
   Widget _profileCard({required String displayName, required String email}) {
@@ -561,7 +519,6 @@ class _SchoolOnlineClassroomPageState extends State<SchoolOnlineClassroomPage> {
           ],
         ),
         SizedBox(height: 16),
-        ..._notificationCards(),
         _phoneBanner(),
         SizedBox(height: 12),
         if (_isLoading)
@@ -806,29 +763,51 @@ class _SchoolOnlineClassroomPageState extends State<SchoolOnlineClassroomPage> {
                       ),
                     ],
                   ],
-                  if (enrollment.plan != OnlinePlan.lecture)
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        minimumSize: Size(0, 32),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      onPressed: () async {
-                        final changed = await MainTeacherChange.pick(
-                          context,
-                          currentUid: enrollment.nativeTeacher?.accountUid ??
-                              enrollment.nativeTeacherUid,
-                        );
-                        if (changed && mounted) _loadMyCourses();
-                      },
-                      child: Text(
-                        tr(context, "메인 강사 변경"),
-                        style: TextStyle(
-                          fontFamily: "NotoSansKR",
-                          fontSize: 12,
+                  if (enrollment.plan != OnlinePlan.lecture) ...[
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 0,
+                      children: [
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: Size(0, 32),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: () => _messageTeacher(enrollment),
+                          child: Text(
+                            tr(context, "강사에게 메시지"),
+                            style: TextStyle(
+                              fontFamily: "NotoSansKR",
+                              fontSize: 12,
+                            ),
+                          ),
                         ),
-                      ),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: Size(0, 32),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: () async {
+                            final changed = await MainTeacherChange.pick(
+                              context,
+                              currentUid: enrollment.nativeTeacher?.accountUid ??
+                                  enrollment.nativeTeacherUid,
+                            );
+                            if (changed && mounted) _loadMyCourses();
+                          },
+                          child: Text(
+                            tr(context, "메인 강사 변경"),
+                            style: TextStyle(
+                              fontFamily: "NotoSansKR",
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
+                  ],
                   SizedBox(height: 4),
                   Text(
                     _classroomProgressCopy(enrollment, allDone),

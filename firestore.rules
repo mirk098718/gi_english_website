@@ -857,8 +857,27 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
-    // 예약·수업·피드백 알림. 본인만 읽고 읽음 처리. 강사는 수강생에게 생성.
+    // 예약·수업·피드백·쪽지 알림. 본인만 읽고 삭제. 강사는 수강생에게 생성.
+    // 수강생은 담당 강사에게 direct_message를 보낼 수 있다.
     // Let's Talk 메시지는 로그인 회원이 상대에게만 생성할 수 있다.
+    function notificationBodyOk() {
+      return request.resource.data.title is string
+        && request.resource.data.body is string
+        && request.resource.data.body.size() > 0
+        && request.resource.data.body.size() <= 400
+        && request.resource.data.read == false
+        && request.resource.data.userId is string
+        && request.resource.data.userId.size() > 0
+        && request.resource.data.userId != request.auth.uid
+        && request.resource.data.senderId == request.auth.uid;
+    }
+
+    function messagingOwnTeacher() {
+      return exists(/databases/$(database)/documents/members/$(request.auth.uid))
+        && (memberDoc(request.auth.uid).teacherId == request.resource.data.userId
+            || memberDoc(request.auth.uid).nativeTeacherUid == request.resource.data.userId);
+    }
+
     match /notifications/{notificationId} {
       allow read: if isLoggedIn() && resource.data.userId == request.auth.uid;
       allow update: if isLoggedIn()
@@ -872,17 +891,14 @@ service cloud.firestore {
       ) || (
         isLoggedIn()
         && request.resource.data.type == 'talk_message'
-        && request.resource.data.senderId == request.auth.uid
-        && request.resource.data.userId is string
-        && request.resource.data.userId.size() > 0
-        && request.resource.data.userId != request.auth.uid
-        && request.resource.data.read == false
-        && request.resource.data.title is string
-        && request.resource.data.body is string
-        && request.resource.data.body.size() > 0
-        && request.resource.data.body.size() <= 400
+        && notificationBodyOk()
+      ) || (
+        isLoggedIn()
+        && request.resource.data.type == 'direct_message'
+        && notificationBodyOk()
+        && messagingOwnTeacher()
       );
-      allow delete: if false;
+      allow delete: if isLoggedIn() && resource.data.userId == request.auth.uid;
     }
   }
 }

@@ -77,6 +77,78 @@ class _NotificationBellButtonState extends State<NotificationBellButton>
     }
   }
 
+  Future<void> _delete(AppNotification item) async {
+    await SiteAlertCenter.instance.dismiss(item);
+  }
+
+  Future<void> _openDetail(AppNotification item) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(
+            item.title,
+            style: const TextStyle(fontFamily: 'Jalnan', fontSize: 16),
+          ),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (item.senderName.trim().isNotEmpty) ...[
+                  Text(
+                    tf(context, '보낸 사람: {p0}', {'p0': item.senderName.trim()}),
+                    style: TextStyle(
+                      fontFamily: 'NotoSansKR',
+                      fontSize: 12,
+                      color: Palette.grey600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                Text(
+                  item.body,
+                  style: TextStyle(
+                    fontFamily: 'NotoSansKR',
+                    fontSize: 14,
+                    height: 1.5,
+                    color: Palette.grey800,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  _timeLabel(item.createdAt),
+                  style: TextStyle(
+                    fontFamily: 'NotoSansKR',
+                    fontSize: 11,
+                    color: Palette.grey500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(tr(context, '닫기'),
+                  style: const TextStyle(fontFamily: 'NotoSansKR')),
+            ),
+            TextButton(
+              onPressed: () async {
+                Navigator.pop(dialogContext);
+                await _delete(item);
+              },
+              child: Text(tr(context, '삭제'),
+                  style: TextStyle(
+                      fontFamily: 'NotoSansKR', color: Palette.danger)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Future<void> _openPanel() async {
     SiteAlertCenter.instance.unlockAudio();
     await showDialog<void>(
@@ -97,7 +169,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton>
                   borderRadius: BorderRadius.circular(14),
                   child: ConstrainedBox(
                     constraints:
-                        const BoxConstraints(maxWidth: 360, maxHeight: 460),
+                        const BoxConstraints(maxWidth: 380, maxHeight: 480),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -156,6 +228,11 @@ class _NotificationBellButtonState extends State<NotificationBellButton>
   }
 
   Widget _tile(AppNotification item) {
+    final accent = item.isDirectMessage
+        ? Palette.talkCoral
+        : item.type == 'talk_message'
+            ? Palette.talkCoral
+            : Palette.danger;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 10, 4, 10),
       child: Row(
@@ -166,9 +243,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton>
             height: 8,
             margin: const EdgeInsets.only(top: 6, right: 8),
             decoration: BoxDecoration(
-              color: item.type == 'talk_message'
-                  ? Palette.talkCoral
-                  : Palette.danger,
+              color: accent,
               shape: BoxShape.circle,
             ),
           ),
@@ -183,6 +258,8 @@ class _NotificationBellButtonState extends State<NotificationBellButton>
                         fontSize: 13)),
                 const SizedBox(height: 4),
                 Text(item.body,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         fontFamily: "NotoSansKR",
                         fontSize: 13,
@@ -194,14 +271,38 @@ class _NotificationBellButtonState extends State<NotificationBellButton>
                         fontFamily: "NotoSansKR",
                         fontSize: 11,
                         color: Palette.grey500)),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    TextButton(
+                      onPressed: () => _openDetail(item),
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(tr(context, "자세히"),
+                          style: TextStyle(
+                              fontFamily: "NotoSansKR",
+                              color: Palette.secondaryDark)),
+                    ),
+                    const SizedBox(width: 12),
+                    TextButton(
+                      onPressed: () => _delete(item),
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: Text(tr(context, "삭제"),
+                          style: TextStyle(
+                              fontFamily: "NotoSansKR",
+                              color: Palette.danger)),
+                    ),
+                  ],
+                ),
               ],
             ),
-          ),
-          TextButton(
-            onPressed: () => SiteAlertCenter.instance.dismiss(item),
-            child: Text(tr(context, "확인"),
-                style: TextStyle(
-                    fontFamily: "NotoSansKR", color: Palette.secondaryDark)),
           ),
         ],
       ),
