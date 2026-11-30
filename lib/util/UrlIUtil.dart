@@ -78,20 +78,37 @@ class UrlUtil {
     return _launch(normalized);
   }
 
+  /// 앱 안 WebView 대신 기기 브라우저로 열어야 하는 주소.
+  static bool prefersExternalBrowser(String url) {
+    final uri = resolveLaunchUri(url);
+    final host = uri.host.toLowerCase();
+    return host.contains('meet.jit.si') ||
+        host.contains('tosspayments.com') ||
+        host.contains('map.naver.com');
+  }
+
   static Future<void> _launch(String url, {bool alreadyResolved = false}) async {
     if (url.isEmpty) return;
     final uri = alreadyResolved ? Uri.parse(url) : resolveLaunchUri(url);
     try {
       final launched = await launchUrl(
         uri,
-        mode: LaunchMode.platformDefault,
+        mode: kIsWeb
+            ? LaunchMode.platformDefault
+            : LaunchMode.externalApplication,
         webOnlyWindowName: '_blank',
       );
       if (launched) return;
     } catch (_) {}
     // 일부 웹/브라우저에서 canLaunchUrl이 false여도 실제로는 열 수 있다.
     try {
-      await launchUrl(uri, webOnlyWindowName: '_blank');
+      await launchUrl(
+        uri,
+        mode: kIsWeb
+            ? LaunchMode.platformDefault
+            : LaunchMode.externalApplication,
+        webOnlyWindowName: '_blank',
+      );
     } catch (_) {}
   }
 

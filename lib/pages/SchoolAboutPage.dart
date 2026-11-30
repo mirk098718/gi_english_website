@@ -13,7 +13,7 @@ import 'package:gi_english_website/widget/WebSchoolLayout.dart';
 class SchoolAboutPage extends StatelessWidget {
   const SchoolAboutPage({Key? key}) : super(key: key);
 
-  static const String _heroAsset = 'assets/academy-hero-about.png';
+  static const String _heroAsset = 'assets/academy-hero-about.jpg';
 
   @override
   Widget build(BuildContext context) {

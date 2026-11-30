@@ -29,8 +29,6 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.2
   shared_preferences: ^2.0.6
-  syncfusion_flutter_calendar: ^20.1.59
-  table_calendar: ^3.0.9
   firebase_core: ^3.13.1
   cloud_firestore: ^5.6.8
   firebase_auth: ^5.5.4
@@ -45,6 +43,7 @@ dependencies:
   photo_view: ^0.14.0
   file_picker: ^5.3.2
   go_router: ^17.5.0
+  webview_flutter: ^4.14.1
 
 dev_dependencies:
   flutter_test:
@@ -63,92 +62,68 @@ flutter:
 
   # To add assets to your application, add an assets section, like this:
   assets:
-     - assets/schoolMainImage.png
-     - assets/instaLogo.png
-     - assets/mainGateImageMiddleSchool.png
-     - assets/academy-hero-about.png
-     - assets/academy-hero-teachers.png
-     - assets/academy-hero-system.png
-     - assets/academy-hero-map.png
-     - assets/academy-hero-program.png
-     - assets/academy-hero-coding.png
-     - assets/academy-hero-nz.png
-     - assets/academy-hero-ele.png
-     - assets/academy-hero-middle.png
-     - assets/academy-hero-high.png
-     - assets/academy-hero-community.png
-     - assets/hero-device-mockups-16x9.png
-     - assets/hero-device-mockups-16x9-v5.png
-     - assets/hero-online-gleam.jpg
-     - assets/gleamer-logo.png
-     - assets/daily_word_bank.txt
-     - assets/online-class-alert.png
-     - assets/audience-beginner.png
-     - assets/audience-basic.png
-     - assets/audience-intermediate.png
-     - assets/audience-business.png
-     - assets/audience-advanced.png
-     - assets/audience-campus.png
-     - assets/curriculumImage.png
-     - assets/curriculum-service-overview.jpg
-     - assets/communityMainImage.png
-     - assets/giEmblem.png
-     - assets/aucklandView.png
-     - assets/eleTimetableTuesThurs.png
-     - assets/eleTimetableMWF.png
-     - assets/giAppBannerFinal.png
-     - assets/whyChooseNzClip.png
-     - assets/schoolList.png
-     - assets/schoolSelection.png
-     - assets/whyTaurangaClipWeb.png
-     - assets/kinderTimesLogo.png
-     - assets/juniorTimesLogo.png
-     - assets/middleOnlineLink.png
-     - assets/naverBlogLogo.png
-     - assets/gleamIslandLogo.jpeg
-     - assets/gleamEducationLogo.png
-     - assets/gleamIslandMoto.png
-     - assets/gleamIslandMoto1.png
-     - assets/gleamIslandMoto2.png
-     - assets/optionalPrograms.png
-     - assets/eleProgramPeriod.png
-     - assets/elePrep.png
-     - assets/eleProgram.png
-     - assets/nie.png
-     - assets/nzMiddleSchoolList.png
-     - assets/whyTaurangaInfo.png
-     - assets/whyNZInfo.png
-     - assets/middleSchoolProgramInfo.png
-     - assets/middleSchoolOptionalProgram.png
-     - assets/mainEnterance.jpeg
-     - assets/lobby1.jpeg
-     - assets/doors.jpeg
-     - assets/teachers.png
+     - assets/academy-hero-about.jpg
+     - assets/academy-hero-coding.jpg
+     - assets/academy-hero-community.jpg
+     - assets/academy-hero-ele.jpg
+     - assets/academy-hero-high.jpg
+     - assets/academy-hero-map.jpg
+     - assets/academy-hero-middle.jpg
+     - assets/academy-hero-nz.jpg
+     - assets/academy-hero-program.jpg
+     - assets/academy-hero-system.jpg
+     - assets/academy-hero-teachers.jpg
+     - assets/aucklandView.jpg
+     - assets/audience-advanced.jpg
+     - assets/audience-basic.jpg
+     - assets/audience-beginner.jpg
+     - assets/audience-business.jpg
+     - assets/audience-campus.jpg
+     - assets/audience-intermediate.jpg
      - assets/car1.jpeg
      - assets/car2.jpeg
-     - assets/lobby.jpeg
-     - assets/lobby2.jpeg
      - assets/classroom.jpeg
-     - assets/scienceday.jpeg
-     - assets/projectart.jpeg
+     - assets/curriculum-service-overview.jpg
+     - assets/daily_word_bank.txt
      - assets/directorPhoto.jpeg
-     - assets/tuitionFeeChart.jpeg
-     - assets/middleschoolNewMainImage.png
-     - assets/middleschoolNewTimetable.png
-     - assets/highInfo.png
-     - assets/eleInfo.png
-     - assets/onlineProgramClasses.png
-     - assets/nativeTeacherPortrait.png
-     - assets/nativeTeacher01.png
-     - assets/nativeTeacher02.png
-     - assets/nativeTeacher03.png
-     - assets/nativeTeacher04.png
-     - assets/native-speaking-class-full.jpg
-     - assets/lecture-quiz-screen.jpg
-     - assets/plan-card-lecture.jpg
-     - assets/plan-card-bundle.jpg
-     - assets/plan-card-speaking.jpg
+     - assets/doors.jpeg
+     - assets/elePrep.jpg
+     - assets/eleProgram.jpg
+     - assets/eleProgramPeriod.png
+     - assets/eleTimetableMWF.png
+     - assets/eleTimetableTuesThurs.png
+     - assets/giEmblem.png
+     - assets/gleamer-logo.png
+     - assets/gleamIslandLogo.jpeg
+     - assets/hero-online-gleam.jpg
+     - assets/highInfo.jpg
      - assets/junior-reader-spread.jpg
+     - assets/lobby.jpeg
+     - assets/lobby1.jpeg
+     - assets/lobby2.jpeg
+     - assets/mainEnterance.jpeg
+     - assets/middleschoolNewMainImage.jpg
+     - assets/middleschoolNewTimetable.png
+     - assets/middleSchoolProgramInfo.png
+     - assets/native-speaking-class-full.jpg
+     - assets/nativeTeacherPortrait.jpg
+     - assets/nie.jpg
+     - assets/nzMiddleSchoolList.jpg
+     - assets/online-class-alert.png
+     - assets/plan-card-bundle.jpg
+     - assets/plan-card-lecture.jpg
+     - assets/plan-card-speaking.jpg
+     - assets/projectart.jpeg
+     - assets/schoolList.jpg
+     - assets/schoolSelection.png
+     - assets/scienceday.jpeg
+     - assets/teachers.jpg
+     - assets/tuitionFeeChart.jpeg
+     - assets/whyChooseNzClip.jpg
+     - assets/whyNZInfo.png
+     - assets/whyTaurangaClipWeb.jpg
+     - assets/whyTaurangaInfo.png
+
 
 
 
@@ -175,21 +150,16 @@ flutter:
   # example:
 
   fonts:
+    # 실제 UI에서 쓰는 Regular/Medium/Bold만 남긴다. Thin·Light와
+    # 미사용 패밀리(SCDream·Cafe24·MaruBuri 등)는 첫 로딩에서 뺀다.
     - family: NotoSansKR
       fonts:
-        - asset: assets/fonts/NotoSansKR-Thin.otf
-        - asset: assets/fonts/NotoSansKR-Light.otf
         - asset: assets/fonts/NotoSansKR-Regular.otf
+          weight: 400
         - asset: assets/fonts/NotoSansKR-Medium.otf
+          weight: 500
         - asset: assets/fonts/NotoSansKR-Bold.otf
-
-    - family: MaruBuri
-      fonts:
-        - asset: assets/fonts/MaruBuri-ExtraLight.otf
-        - asset: assets/fonts/MaruBuri-Light.otf
-        - asset: assets/fonts/MaruBuri-Regular.otf
-        - asset: assets/fonts/MaruBuri-SemiBold.otf
-        - asset: assets/fonts/MaruBuri-Bold.otf
+          weight: 700
 
     - family: Jalnan
       fonts:
@@ -198,38 +168,6 @@ flutter:
     - family: LucidaCalligraphy
       fonts:
         - asset: assets/fonts/LucidaCalligraphy-Itelic.TTF
-
-    - family: Behappy
-      fonts:
-        - asset: assets/fonts/Behappy.ttf
-
-    - family: Decoshadow
-      fonts:
-        - asset: assets/fonts/Decoshadow.ttf
-
-    - family: Lovingu
-      fonts:
-        - asset: assets/fonts/Lovingu.ttf
-
-    - family: Oneprettynight
-      fonts:
-        - asset: assets/fonts/Oneprettynight.ttf
-
-    - family: Cafe24Syongsyong
-      fonts:
-        - asset: assets/fonts/Cafe24Syongsyong.ttf
-
-    - family: SCDream
-      fonts:
-        - asset: assets/fonts/SCDream1.otf
-        - asset: assets/fonts/SCDream2.otf
-        - asset: assets/fonts/SCDream3.otf
-        - asset: assets/fonts/SCDream4.otf
-        - asset: assets/fonts/SCDream5.otf
-        - asset: assets/fonts/SCDream6.otf
-        - asset: assets/fonts/SCDream7.otf
-        - asset: assets/fonts/SCDream8.otf
-        - asset: assets/fonts/SCDream9.otf
 
 
 

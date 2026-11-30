@@ -121,7 +121,7 @@ class _SchoolCurriculumHighSchoolPageState
           ),
           WidgetUtil.myDivider(),
           SizedBox(height: 20),
-          WidgetUtil.pageImage("assets/highInfo.png"),
+          WidgetUtil.pageImage("assets/highInfo.jpg"),
         ],
       ),
     );

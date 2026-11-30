@@ -265,8 +265,8 @@ class _SchoolProgramPageState extends State<SchoolProgramPage> {
           SizedBox(
             height: 20,
           ),
-          WidgetUtil.pageImage("assets/elePrep.png"),
-          WidgetUtil.pageImage("assets/eleProgram.png", maxWidth: 720),
+          WidgetUtil.pageImage("assets/elePrep.jpg"),
+          WidgetUtil.pageImage("assets/eleProgram.jpg", maxWidth: 720),
           SizedBox(height: 60),
           // Text(style: TextStyle(
           //     color: Palette.black,
@@ -438,8 +438,8 @@ class _SchoolProgramPageState extends State<SchoolProgramPage> {
           SizedBox(
             height: 20,
           ),
-          WidgetUtil.pageImage("assets/elePrep.png"),
-          WidgetUtil.pageImage("assets/eleProgram.png", maxWidth: 720),
+          WidgetUtil.pageImage("assets/elePrep.jpg"),
+          WidgetUtil.pageImage("assets/eleProgram.jpg", maxWidth: 720),
           SizedBox(
             height: 60,
           ),

@@ -45,7 +45,8 @@ android {
 
     defaultConfig {
         applicationId "com.gleam.app"
-        minSdkVersion 21
+        // Firebase Auth·WebView·파일 선택에 맞춰 23 이상.
+        minSdkVersion flutter.minSdkVersion
         targetSdkVersion 34
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName

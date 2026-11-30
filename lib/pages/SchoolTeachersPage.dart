@@ -187,7 +187,7 @@ class _SchoolTeachersPageState extends State<SchoolTeachersPage> {
               );
             },
           ),
-          WidgetUtil.pageImage("assets/teachers.png", maxWidth: 900),
+          WidgetUtil.pageImage("assets/teachers.jpg", maxWidth: 900),
           SizedBox(height: 40),
           Text(
             tr(context, "운영시스템"),

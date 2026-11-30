@@ -19,7 +19,7 @@ void main() {
       name: id,
       nationality: 'Canada',
       intro: '소개',
-      imageAsset: 'assets/nativeTeacherPortrait.png',
+      imageAsset: 'assets/nativeTeacherPortrait.jpg',
     );
   }
 

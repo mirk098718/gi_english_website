@@ -53,7 +53,7 @@ class OnlineCourse {
       subtitle: '기초회화',
       description:
           '알파벳만 알아도 가능! 기초문법과 짧은 영어 표현으로 말문을 열고, 영어에 대한 부담을 덜어 드립니다.',
-      imageAsset: 'assets/audience-beginner.png',
+      imageAsset: 'assets/audience-beginner.jpg',
       highlights: [
         '기초 어휘와 짧은 표현으로 말하기 연습',
         '영어에 자신감을 갖고 싶은 분들께 추천',
@@ -70,7 +70,7 @@ class OnlineCourse {
       subtitle: '영문법 + 원어민 회화',
       description:
           '꼭 필요한 기초 문법과 일상 회화를 함께 익히는 과정입니다. 바로 쓰는 표현으로 말하기 자신감을 키웁니다.',
-      imageAsset: 'assets/audience-basic.png',
+      imageAsset: 'assets/audience-basic.jpg',
       highlights: [
         '꼭 필요한 기초 영문법을 쉽게 이해',
         '일상생활에서 바로 쓰는 회화 표현 연습',
@@ -88,7 +88,7 @@ class OnlineCourse {
       subtitle: '영문법 + 원어민 회화',
       description:
           '중급 문법을 체계적으로 정리하고, 자연스러운 표현으로 회화의 폭을 넓히는 과정입니다.',
-      imageAsset: 'assets/audience-intermediate.png',
+      imageAsset: 'assets/audience-intermediate.jpg',
       highlights: [
         '중급 영문법을 체계적으로 정리',
         '자연스럽고 다양한 표현으로 회화 능력 향상',
@@ -106,7 +106,7 @@ class OnlineCourse {
       subtitle: '실무 중심 비즈니스 커뮤니케이션',
       description:
           '회의, 이메일, 프레젠테이션처럼 업무에서 바로 마주치는 상황에서 쓰는 실전 영어를 익힙니다.',
-      imageAsset: 'assets/audience-business.png',
+      imageAsset: 'assets/audience-business.jpg',
       highlights: [
         '비즈니스 상황에 맞는 실전 회화 학습',
         '회의, 프레젠테이션, 이메일 등 실무 중심',
@@ -124,7 +124,7 @@ class OnlineCourse {
       subtitle: '프리미엄 스피킹',
       description:
           '고급 표현과 뉘앙스까지 다루며, 토론·시사 주제로 유창하고 세련된 말하기를 완성하는 과정입니다.',
-      imageAsset: 'assets/audience-advanced.png',
+      imageAsset: 'assets/audience-advanced.jpg',
       highlights: [
         '고급 표현과 뉘앙스까지 완벽 마스터',
         '토론, 시사, 문화 등 다양한 주제로 심화 학습',

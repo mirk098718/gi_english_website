@@ -163,8 +163,8 @@ void main() {
       assets.where((name) => name == 'assets/plan-card-speaking.jpg').length,
       2,
     );
-    expect(assets, isNot(contains('assets/optionalPrograms.png')));
-    expect(assets, isNot(contains('assets/middleSchoolOptionalProgram.png')));
+    expect(assets, isNot(contains('assets/optionalPrograms.jpg')));
+    expect(assets, isNot(contains('assets/middleSchoolOptionalProgram.jpg')));
 
     await tester.pumpWidget(
       const MaterialApp(

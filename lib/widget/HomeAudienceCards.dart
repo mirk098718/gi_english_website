@@ -63,33 +63,33 @@ class HomeAudienceCards extends StatelessWidget {
       _AudienceItem(
         title: '왕초보',
         subtitle: '기초회화부터 차근차근',
-        imageAsset: 'assets/audience-beginner.png',
+        imageAsset: 'assets/audience-beginner.jpg',
         onTap: () => SiteNav.goCourse(context, course('beginner_phonics')),
       ),
       _AudienceItem(
         title: '기초',
         subtitle: '문법과 일상 회화',
-        imageAsset: 'assets/audience-basic.png',
+        imageAsset: 'assets/audience-basic.jpg',
         onTap: () =>
             SiteNav.goCourse(context, course('basic_grammar_speaking')),
       ),
       _AudienceItem(
         title: '중급',
         subtitle: '자연스럽게 말하기',
-        imageAsset: 'assets/audience-intermediate.png',
+        imageAsset: 'assets/audience-intermediate.jpg',
         onTap: () => SiteNav.goCourse(
             context, course('intermediate_grammar_speaking')),
       ),
       _AudienceItem(
         title: '비즈니스',
         subtitle: '회의·이메일 실전',
-        imageAsset: 'assets/audience-business.png',
+        imageAsset: 'assets/audience-business.jpg',
         onTap: () => SiteNav.goCourse(context, course('business_english')),
       ),
       _AudienceItem(
         title: '고급회화',
         subtitle: '토론과 프리미엄 스피킹',
-        imageAsset: 'assets/audience-advanced.png',
+        imageAsset: 'assets/audience-advanced.jpg',
         onTap: () =>
             SiteNav.goCourse(context, course('advanced_premium_speaking')),
       ),
@@ -133,7 +133,7 @@ class HomeAudienceCards extends StatelessWidget {
                       width: imageWidth,
                       height: imageHeight,
                       child: Image.asset(
-                        'assets/audience-campus.png',
+                        'assets/audience-campus.jpg',
                         fit: BoxFit.cover,
                         alignment: Alignment.center,
                       ),

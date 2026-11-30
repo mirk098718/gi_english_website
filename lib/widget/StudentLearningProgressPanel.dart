@@ -5,7 +5,7 @@ import 'package:gi_english_website/class/QuizResult.dart';
 import 'package:gi_english_website/util/EnrollmentService.dart';
 import 'package:gi_english_website/util/Palette.dart';
 import 'package:gi_english_website/util/QuizResultService.dart';
-import 'package:gi_english_website/util/UrlIUtil.dart';
+import 'package:gi_english_website/widget/AppWebViewPage.dart';
 import 'package:gi_english_website/widget/AssignmentWorkSection.dart';
 import 'package:gi_english_website/widget/QuizResultSummary.dart';
 
@@ -438,9 +438,11 @@ class _StudentLearningProgressPanelState
                 ),
                 if (url.trim().isNotEmpty)
                   InkWell(
-                    onTap: () => asPlayer
-                        ? UrlUtil.openPlayer(url)
-                        : UrlUtil.open(_quizUrlForStudent(url, userId)),
+                    onTap: () => AppWebViewPage.open(
+                      context,
+                      asPlayer ? url : _quizUrlForStudent(url, userId),
+                      title: title,
+                    ),
                     child: Text(
                       tr(context, "열기"),
                       style: TextStyle(

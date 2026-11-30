@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/Palette.dart';
 import 'package:gi_english_website/util/UrlIUtil.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 // ignore: deprecated_member_use
 import 'package:gi_english_website/util/html_stub.dart'
     if (dart.library.html) 'dart:html' as html;
@@ -34,25 +35,32 @@ class AcademyLocationMap extends StatefulWidget {
 class _AcademyLocationMapState extends State<AcademyLocationMap> {
   static const String _viewType = 'academy-location-map-v5';
   static bool _registered = false;
+  WebViewController? _mobileController;
 
   @override
   void initState() {
     super.initState();
-    if (_registered || !kIsWeb) return;
-    _registered = true;
-    ui.platformViewRegistry.registerViewFactory(
-      _viewType,
-      (int viewId) {
-        final iframe = html.IFrameElement()
-          ..srcdoc = _mapHtml()
-          ..style.border = 'none'
-          ..style.width = '100%'
-          ..style.height = '100%';
-        iframe.setAttribute('loading', 'lazy');
-        iframe.setAttribute('title', '글림아일랜드 파주캠퍼스 위치 지도');
-        return iframe;
-      },
-    );
+    if (kIsWeb) {
+      if (_registered) return;
+      _registered = true;
+      ui.platformViewRegistry.registerViewFactory(
+        _viewType,
+        (int viewId) {
+          final iframe = html.IFrameElement()
+            ..srcdoc = _mapHtml()
+            ..style.border = 'none'
+            ..style.width = '100%'
+            ..style.height = '100%';
+          iframe.setAttribute('loading', 'lazy');
+          iframe.setAttribute('title', '글림아일랜드 파주캠퍼스 위치 지도');
+          return iframe;
+        },
+      );
+      return;
+    }
+    _mobileController = WebViewController()
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..loadHtmlString(_mapHtml());
   }
 
   static String _mapHtml() {
@@ -119,23 +127,7 @@ class _AcademyLocationMapState extends State<AcademyLocationMap> {
             height: widget.height,
             child: kIsWeb
                 ? HtmlElementView(viewType: _viewType)
-                : ColoredBox(
-                    color: Palette.grey50,
-                    child: Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text(
-                          AcademyLocationMap.address,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: 'NotoSansKR',
-                            fontSize: 14,
-                            height: 1.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                : WebViewWidget(controller: _mobileController!),
           ),
         ),
         SizedBox(height: 14),

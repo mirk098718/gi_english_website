@@ -154,7 +154,7 @@ class _SchoolCurriculumElePageState extends State<SchoolCurriculumElePage> {
           SizedBox(height: 5),
           Padding(
             padding: EdgeInsets.only(top: 20),
-            child: WidgetUtil.pageImage("assets/nie.png", maxWidth: 1000),
+            child: WidgetUtil.pageImage("assets/nie.jpg", maxWidth: 1000),
           ),
         ],
       ),

@@ -96,7 +96,8 @@ class PaymentService {
   /// 토스 결제창을 연다. (Flutter Web 전용)
   static Future<String?> requestTossPayment(PaymentOrder order) async {
     if (!kIsWeb) {
-      return '결제는 웹에서만 지원됩니다.';
+      // 토스 결제창 SDK는 웹(index.html)에만 있다. 앱에서는 웹 결제로 안내.
+      return '결제는 웹(https://gleam-island.web.app)에서 진행해 주세요.';
     }
 
     try {

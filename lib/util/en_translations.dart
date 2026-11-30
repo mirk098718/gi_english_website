@@ -75,6 +75,7 @@ const Map<String, String> enTranslations = {
   "메시지를 보내지 못했습니다. 잠시 후 다시 시도해 주세요.": "Could not send the message. Please try again.",
   "메시지는 400자까지 보낼 수 있습니다.": "Messages can be up to 400 characters.",
   "열기": "Open",
+  "브라우저에서 열기": "Open in browser",
   "오류": "Error",
   "이수": "Done",
   "이전": "Back",

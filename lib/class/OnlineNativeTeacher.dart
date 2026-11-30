@@ -45,7 +45,7 @@ class OnlineNativeTeacher {
   });
 
   static const String ownerProfileId = 'native_owner_gi';
-  static const String fallbackAsset = 'assets/nativeTeacherPortrait.png';
+  static const String fallbackAsset = 'assets/nativeTeacherPortrait.jpg';
 
   static final Map<String, OnlineNativeTeacher> _cache = {};
 

@@ -130,7 +130,7 @@ class _SchoolNZPageState extends State<SchoolNZPage> {
           SizedBox(
             height: 20,
           ),
-          Image.asset("assets/aucklandView.png"),
+          Image.asset("assets/aucklandView.jpg"),
           SizedBox(
             height: 20,
           ),
@@ -210,7 +210,7 @@ class _SchoolNZPageState extends State<SchoolNZPage> {
                   Uri.parse('https://m.youtube.com/watch?v=Ytc6ClRRhw0'),
                 );
               },
-              child: WidgetUtil.pageImage("assets/whyChooseNzClip.png",
+              child: WidgetUtil.pageImage("assets/whyChooseNzClip.jpg",
                   maxWidth: 800)),
           SizedBox(
             height: 40,
@@ -228,7 +228,7 @@ class _SchoolNZPageState extends State<SchoolNZPage> {
             height: 40,
           ),
           InkWell(
-            child: WidgetUtil.pageImage("assets/whyTaurangaClipWeb.png",
+            child: WidgetUtil.pageImage("assets/whyTaurangaClipWeb.jpg",
                 maxWidth: 800),
             onTap: () async {
               UrlUtil.open('https://www.youtube.com/watch?v=uT2IIPu5uuY');
@@ -260,8 +260,8 @@ class _SchoolNZPageState extends State<SchoolNZPage> {
           SizedBox(
             height: 40,
           ),
-          WidgetUtil.pageImage("assets/schoolList.png", maxWidth: 800),
-          WidgetUtil.pageImage("assets/nzMiddleSchoolList.png", maxWidth: 800),
+          WidgetUtil.pageImage("assets/schoolList.jpg", maxWidth: 800),
+          WidgetUtil.pageImage("assets/nzMiddleSchoolList.jpg", maxWidth: 800),
           SizedBox(
             height: 40,
           ),

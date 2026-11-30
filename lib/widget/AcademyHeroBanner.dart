@@ -5,17 +5,17 @@ import 'package:gi_english_website/util/Palette.dart';
 
 /// 학원 하위 메뉴 히어로. 16:9 사진을 배너 높이로 자르고 글이 읽히게 어둡게 깐다.
 class AcademyHeroBanner extends StatelessWidget {
-  static const String about = 'assets/academy-hero-about.png';
-  static const String teachers = 'assets/academy-hero-teachers.png';
-  static const String system = 'assets/academy-hero-system.png';
-  static const String map = 'assets/academy-hero-map.png';
-  static const String program = 'assets/academy-hero-program.png';
-  static const String coding = 'assets/academy-hero-coding.png';
-  static const String nz = 'assets/academy-hero-nz.png';
-  static const String elementary = 'assets/academy-hero-ele.png';
-  static const String middle = 'assets/academy-hero-middle.png';
-  static const String high = 'assets/academy-hero-high.png';
-  static const String community = 'assets/academy-hero-community.png';
+  static const String about = 'assets/academy-hero-about.jpg';
+  static const String teachers = 'assets/academy-hero-teachers.jpg';
+  static const String system = 'assets/academy-hero-system.jpg';
+  static const String map = 'assets/academy-hero-map.jpg';
+  static const String program = 'assets/academy-hero-program.jpg';
+  static const String coding = 'assets/academy-hero-coding.jpg';
+  static const String nz = 'assets/academy-hero-nz.jpg';
+  static const String elementary = 'assets/academy-hero-ele.jpg';
+  static const String middle = 'assets/academy-hero-middle.jpg';
+  static const String high = 'assets/academy-hero-high.jpg';
+  static const String community = 'assets/academy-hero-community.jpg';
 
   final String asset;
   final String title;

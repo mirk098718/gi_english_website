@@ -240,7 +240,7 @@ class MyWidget {
         text,
         textAlign: TextAlign.center,
         style: TextStyle(
-            fontFamily: "Oneprettynight", color: Palette.white, fontSize: 14),
+            fontFamily: "Jalnan", color: Palette.white, fontSize: 14),
       ),
       style: ElevatedButton.styleFrom(
         backgroundColor: color,
@@ -255,7 +255,7 @@ class MyWidget {
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: TextStyle(fontFamily: "Behappy", color: color, fontSize: size),
+        style: TextStyle(fontFamily: "NotoSansKR", color: color, fontSize: size),
       ),
       style: ElevatedButton.styleFrom(),
     );

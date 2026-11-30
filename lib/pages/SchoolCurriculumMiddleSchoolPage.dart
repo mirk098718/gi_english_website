@@ -126,7 +126,7 @@ class _SchoolCurriculumMiddleSchoolPageState
             children: [
               WidgetUtil.pageImage("assets/middleschoolNewTimetable.png"),
               SizedBox(height: 20),
-              WidgetUtil.pageImage("assets/middleschoolNewMainImage.png"),
+              WidgetUtil.pageImage("assets/middleschoolNewMainImage.jpg"),
             ],
           ),
 

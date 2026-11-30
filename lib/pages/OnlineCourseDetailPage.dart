@@ -33,6 +33,7 @@ import 'package:gi_english_website/widget/TeacherClassTimeLine.dart';
 import 'package:gi_english_website/widget/AcademyLmsLinks.dart';
 import 'package:gi_english_website/widget/AssignmentWorkSection.dart';
 import 'package:gi_english_website/widget/LessonMaterialPanel.dart';
+import 'package:gi_english_website/widget/AppWebViewPage.dart';
 import 'package:gi_english_website/widget/YoutubeLessonPlayer.dart';
 
 import '../util/WidgetUtil.dart';
@@ -844,7 +845,7 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
                 height: 180,
                 child: teacher?.photoFill() ??
                     Image.asset(
-                      'assets/nativeTeacherPortrait.png',
+                      'assets/nativeTeacherPortrait.jpg',
                       fit: BoxFit.cover,
                     ),
               ),
@@ -1873,7 +1874,11 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
                               _showProblemPlaceholder();
                               return;
                             }
-                            UrlUtil.open(link.url);
+                            AppWebViewPage.open(
+                              context,
+                              link.url,
+                              title: link.title,
+                            );
                           },
                           icon: Icon(Icons.quiz_outlined, size: 18),
                           label: Text(
@@ -2265,7 +2270,7 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
                   child: ClipOval(
                     child: bookingTeacher?.photo(width: 56, height: 56) ??
                         Image.asset(
-                          'assets/nativeTeacherPortrait.png',
+                          'assets/nativeTeacherPortrait.jpg',
                           width: 56,
                           height: 56,
                           fit: BoxFit.cover,
