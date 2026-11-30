@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
-import 'package:gi_english_website/pages/SchoolConsultationPage.dart';
-import 'package:gi_english_website/pages/SchoolCurriculumElePage.dart';
-import 'package:gi_english_website/pages/SchoolCurriculumMiddleSchoolPage.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/MyWidget.dart';
 import 'package:gi_english_website/util/Palette.dart';
@@ -27,12 +25,9 @@ class _SchoolCurriculumHighSchoolPageState
   static const int _selected = 2;
 
   List<ButtonState> buttonStateList = [
-    ButtonState(
-        "정규초등부", BehaviorColor.colorOnDefault, SchoolCurriculumElePage()),
-    ButtonState("정규중등부", BehaviorColor.colorOnDefault,
-        SchoolCurriculumMiddleSchoolPage()),
-    ButtonState("정규고등부", BehaviorColor.colorOnClick,
-        SchoolCurriculumHighSchoolPage()),
+    ButtonState("정규초등부", BehaviorColor.colorOnDefault, AppRoutes.curriculumEle),
+    ButtonState("정규중등부", BehaviorColor.colorOnDefault, AppRoutes.curriculumMiddle),
+    ButtonState("정규고등부", BehaviorColor.colorOnClick, AppRoutes.curriculumHigh),
   ];
 
   @override
@@ -84,7 +79,7 @@ class _SchoolCurriculumHighSchoolPageState
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 
@@ -175,7 +170,7 @@ class _SchoolCurriculumHighSchoolPageState
                       foregroundColor: Palette.black,
                     ),
                     onPressed: () {
-                      MenuUtil.push(context, SchoolConsultationPage());
+                      MenuUtil.go(context, AppRoutes.map);
                     },
                     child: Text(tr(context, "상담신청"),
                         textAlign: TextAlign.center,
@@ -237,7 +232,7 @@ class _SchoolCurriculumHighSchoolPageState
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 

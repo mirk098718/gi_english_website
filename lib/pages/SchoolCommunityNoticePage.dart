@@ -2,11 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
+import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/class/Notice.dart';
 import 'package:gi_english_website/pages/AdminNoticeWritePage.dart';
-import 'package:gi_english_website/pages/SchoolGalleryPage.dart';
-import 'package:gi_english_website/pages/SchoolCommunityBoardPage.dart';
-import 'package:gi_english_website/pages/NoticeDetailPage.dart';
 import 'package:gi_english_website/util/Palette.dart';
 import 'package:gi_english_website/util/NoticeService.dart';
 import 'package:gi_english_website/util/AuthService.dart';
@@ -28,12 +27,9 @@ class _SchoolCommunityNoticePageState extends State<SchoolCommunityNoticePage> {
   StreamSubscription? _roleSub;
 
   List<ButtonState> get buttonStateList => [
-        ButtonState("Notice Board", BehaviorColor.colorOnClick,
-            SchoolCommunityNoticePage()),
-        ButtonState(
-            "FAQ", BehaviorColor.colorOnDefault, SchoolCommunityBoardPage()),
-        ButtonState(
-            "Gallery", BehaviorColor.colorOnDefault, SchoolGalleryPage()),
+        ButtonState("Notice Board", BehaviorColor.colorOnClick, AppRoutes.notices),
+        ButtonState("FAQ", BehaviorColor.colorOnDefault, AppRoutes.board),
+        ButtonState("Gallery", BehaviorColor.colorOnDefault, AppRoutes.gallery),
       ];
 
   @override
@@ -228,12 +224,7 @@ class _SchoolCommunityNoticePageState extends State<SchoolCommunityNoticePage> {
 
   void _navigateToDetail(String? noticeId) {
     if (noticeId != null) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => NoticeDetailPage(noticeId: noticeId),
-        ),
-      );
+      MenuUtil.push(context, AppRoutes.notice(noticeId));
     }
   }
 

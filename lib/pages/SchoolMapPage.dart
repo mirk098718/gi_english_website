@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
-import 'package:gi_english_website/pages/SchoolAboutPage.dart';
-import 'package:gi_english_website/pages/SchoolTeachersPage.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/MyWidget.dart';
 import 'package:gi_english_website/util/Palette.dart';
@@ -13,7 +12,6 @@ import 'package:gi_english_website/widget/WebSchoolLayout.dart';
 
 import '../util/WidgetUtil.dart';
 import '../widget/AcademyLocationMap.dart';
-import 'SchoolConsultationPage.dart';
 
 class SchoolMapPage extends StatefulWidget {
   const SchoolMapPage({Key? key}) : super(key: key);
@@ -24,10 +22,9 @@ class SchoolMapPage extends StatefulWidget {
 
 class _SchoolMapPageState extends State<SchoolMapPage> {
   List<ButtonState> buttonStateList = [
-    ButtonState("Gi글림아일랜드", BehaviorColor.colorOnDefault, SchoolAboutPage()),
-    ButtonState(
-        "교원/운영시스템 소개", BehaviorColor.colorOnDefault, SchoolTeachersPage()),
-    ButtonState("상담/오시는 길", BehaviorColor.colorOnClick, SchoolMapPage()),
+    ButtonState("Gi글림아일랜드", BehaviorColor.colorOnDefault, AppRoutes.home),
+    ButtonState("교원/운영시스템 소개", BehaviorColor.colorOnDefault, AppRoutes.teachers),
+    ButtonState("상담/오시는 길", BehaviorColor.colorOnClick, AppRoutes.map),
   ];
 
   @override
@@ -90,7 +87,7 @@ class _SchoolMapPageState extends State<SchoolMapPage> {
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 
@@ -206,7 +203,7 @@ class _SchoolMapPageState extends State<SchoolMapPage> {
                       backgroundColor: Palette.black,
                     ),
                     onPressed: () {
-                      MenuUtil.push(context, SchoolConsultationPage());
+                      MenuUtil.go(context, AppRoutes.map);
                     },
                     child: Text(tr(context, "상담신청"),
                         textAlign: TextAlign.center,
@@ -273,7 +270,7 @@ class _SchoolMapPageState extends State<SchoolMapPage> {
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 
@@ -331,7 +328,7 @@ class _SchoolMapPageState extends State<SchoolMapPage> {
                           TextStyle(fontFamily: "Jalnan", color: Palette.white),
                     ),
                     onPressed: () {
-                      MenuUtil.push(context, SchoolConsultationPage());
+                      MenuUtil.go(context, AppRoutes.map);
                     },
                     style: ElevatedButton.styleFrom(
                       foregroundColor: Palette.black,

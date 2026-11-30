@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/class/JuniorCurriculum.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/class/JuniorLevel.dart';
 import 'package:gi_english_website/widget/JuniorLevelTestDialog.dart';
 import 'package:gi_english_website/class/OnlineCourse.dart';
 import 'package:gi_english_website/class/OnlinePlan.dart';
-import 'package:gi_english_website/pages/MemberLoginPage.dart';
-import 'package:gi_english_website/pages/MemberRegisterPage.dart';
-import 'package:gi_english_website/pages/OnlineTeacherSelectPage.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
 import 'package:gi_english_website/util/AuthService.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
@@ -642,7 +640,7 @@ void showMemberRequiredForPayment(BuildContext context) {
           TextButton(
             onPressed: () {
               Navigator.of(dialogContext).pop();
-              MenuUtil.push(context, const MemberRegisterPage());
+              MenuUtil.go(context, AppRoutes.register);
             },
             child: Text(
               tr(dialogContext, '회원가입'),
@@ -652,7 +650,7 @@ void showMemberRequiredForPayment(BuildContext context) {
           FilledButton(
             onPressed: () {
               Navigator.of(dialogContext).pop();
-              MenuUtil.push(context, const MemberLoginPage());
+              MenuUtil.go(context, AppRoutes.login);
             },
             style: FilledButton.styleFrom(backgroundColor: Palette.darkTeal),
             child: Text(
@@ -678,11 +676,13 @@ void startPackagePayment(
   }
   MenuUtil.push(
     context,
-    OnlineTeacherSelectPage(
-      course: course,
+    AppRoutes.teacherSelectPath(
+      courseId: course.id,
       plan: OnlinePlan.speaking,
-      sessionCount: course.defaultSessions,
-      juniorLevel: course.id.startsWith('junior_') ? juniorLevel : null,
+      sessions: course.defaultSessions,
+      juniorLevel: course.id.startsWith('junior_')
+          ? juniorLevel?.routeToken
+          : null,
     ),
   );
 }

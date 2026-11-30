@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
 import 'package:gi_english_website/pages/AdminFAQWritePage.dart';
 import 'package:gi_english_website/pages/AdminNoticeWritePage.dart';
-import 'package:gi_english_website/pages/AdminOnlineHubPage.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AuthService.dart';
+import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/Palette.dart';
 import 'package:gi_english_website/widget/AccountRecoveryDialog.dart';
 
@@ -240,13 +241,10 @@ class _WorkingAdminLoginPageState extends State<WorkingAdminLoginPage> {
         );
 
         _showSnackBar(tr(context, '관리자 로그인에 성공했습니다.'), Colors.green);
-        Navigator.pop(context);
         if (widget.category == 'general') {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => AdminOnlineHubPage()),
-          );
+          MenuUtil.go(context, AppRoutes.admin);
         } else {
+          Navigator.pop(context);
           _showWriteDialog();
         }
         return;
@@ -269,11 +267,7 @@ class _WorkingAdminLoginPageState extends State<WorkingAdminLoginPage> {
         role == AdminRole.teacher ? tr(context, '강사 로그인에 성공했습니다.'): tr(context, '관리자 로그인에 성공했습니다.'),
         Colors.green,
       );
-      Navigator.pop(context);
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => AdminOnlineHubPage()),
-      );
+      MenuUtil.go(context, AppRoutes.admin);
     } catch (e) {
       _showSnackBar(tf(context, '로그인 중 오류가 발생했습니다: {p0}', {'p0': e}), Colors.red);
     } finally {

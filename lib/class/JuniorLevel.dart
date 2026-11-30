@@ -27,6 +27,15 @@ class JuniorLevel {
     return parse(band: band, level: level);
   }
 
+  /// URL용 `elementary-3` / `middle-1` 형식.
+  String get routeToken => '$band-$level';
+
+  static JuniorLevel? tryParse(String raw) {
+    final parts = raw.trim().split('-');
+    if (parts.length != 2) return null;
+    return parse(band: parts[0], level: int.tryParse(parts[1]) ?? 0);
+  }
+
   String get bandLabel => band == middle ? '중등부' : '초등부';
 
   String get label => '$bandLabel 레벨 $level';

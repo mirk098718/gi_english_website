@@ -14,7 +14,6 @@ import 'package:gi_english_website/widget/MobileSchoolLayout.dart';
 import 'package:gi_english_website/widget/SiteNav.dart';
 import 'package:gi_english_website/widget/WebSchoolLayout.dart';
 
-import '../admin/page/AdminLoginPage.dart';
 
 class SchoolMainPage extends StatefulWidget {
   const SchoolMainPage({Key? key}) : super(key: key);
@@ -41,7 +40,7 @@ class _SchoolMainPageState extends State<SchoolMainPage> {
       onValue: (String value) {
         if (value == hiddenMenu) {
           MenuUtil.pop(context);
-          MenuUtil.push(context, AdminLoginPage());
+          MenuUtil.go(context, '/admin/legacy-login');
         }
       },
       inputLimit: hiddenMenu.length,

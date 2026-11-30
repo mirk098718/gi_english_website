@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:gi_english_website/pages/SchoolOnlineClassroomPage.dart';
-import 'package:gi_english_website/pages/SchoolOnlineCurriculumPage.dart';
-import 'package:gi_english_website/pages/SchoolOnlineJuniorCurriculumPage.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/MyWidget.dart';
 import 'package:gi_english_website/util/Palette.dart';
@@ -37,17 +35,17 @@ class _OnlineProgramSideMenuState extends State<OnlineProgramSideMenu> {
       ButtonState(
         "글리머 온라인",
         _colorFor(OnlineProgramSideMenu.curriculumIndex),
-        SchoolOnlineCurriculumPage(),
+        AppRoutes.courses,
       ),
       ButtonState(
         "글리머 주니어",
         _colorFor(OnlineProgramSideMenu.juniorIndex),
-        SchoolOnlineJuniorCurriculumPage(),
+        AppRoutes.junior,
       ),
       ButtonState(
         "내 강의실",
         _colorFor(OnlineProgramSideMenu.classroomIndex),
-        SchoolOnlineClassroomPage(),
+        AppRoutes.classroom,
       ),
     ];
   }
@@ -86,7 +84,7 @@ class _OnlineProgramSideMenuState extends State<OnlineProgramSideMenu> {
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 
@@ -140,7 +138,7 @@ class _OnlineProgramSideMenuState extends State<OnlineProgramSideMenu> {
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 

@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/class/FAQ.dart';
 import 'package:gi_english_website/class/Notice.dart';
-import 'package:gi_english_website/pages/NoticeDetailPage.dart';
-import 'package:gi_english_website/pages/SchoolCommunityBoardPage.dart';
-import 'package:gi_english_website/pages/SchoolCommunityNoticePage.dart';
 import 'package:gi_english_website/util/FAQService.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/NoticeService.dart';
@@ -27,7 +25,7 @@ class AcademyBulletinBoards extends StatelessWidget {
                 context,
                 title: '공지사항',
                 onTitlePressed: () {
-                  MenuUtil.push(context, SchoolCommunityNoticePage());
+                  MenuUtil.go(context, AppRoutes.notices);
                 },
                 child: _noticeList(context),
               ),
@@ -36,7 +34,7 @@ class AcademyBulletinBoards extends StatelessWidget {
                 context,
                 title: 'FAQ',
                 onTitlePressed: () {
-                  MenuUtil.push(context, SchoolCommunityBoardPage());
+                  MenuUtil.go(context, AppRoutes.board);
                 },
                 child: _faqList(context),
               ),
@@ -50,7 +48,7 @@ class AcademyBulletinBoards extends StatelessWidget {
                   context,
                   title: '공지사항',
                   onTitlePressed: () {
-                    MenuUtil.push(context, SchoolCommunityNoticePage());
+                    MenuUtil.go(context, AppRoutes.notices);
                   },
                   child: _noticeList(context),
                 ),
@@ -61,7 +59,7 @@ class AcademyBulletinBoards extends StatelessWidget {
                   context,
                   title: 'FAQ',
                   onTitlePressed: () {
-                    MenuUtil.push(context, SchoolCommunityBoardPage());
+                    MenuUtil.go(context, AppRoutes.board);
                   },
                   child: _faqList(context),
                 ),
@@ -247,7 +245,7 @@ class AcademyBulletinBoards extends StatelessWidget {
     return InkWell(
       onTap: () {
         if (notice.id != null) {
-          MenuUtil.push(context, NoticeDetailPage(noticeId: notice.id!));
+          MenuUtil.push(context, AppRoutes.notice(notice.id!));
         }
       },
       child: Padding(
@@ -308,7 +306,7 @@ class AcademyBulletinBoards extends StatelessWidget {
   Widget _faqItem(BuildContext context, FAQ faq) {
     return InkWell(
       onTap: () {
-        MenuUtil.push(context, SchoolCommunityBoardPage());
+        MenuUtil.go(context, AppRoutes.board);
       },
       child: Padding(
         padding: EdgeInsets.symmetric(

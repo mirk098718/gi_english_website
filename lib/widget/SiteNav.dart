@@ -1,34 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/class/OnlineCourse.dart';
-import 'package:gi_english_website/pages/AdminOnlineHubPage.dart';
-import 'package:gi_english_website/pages/MemberLoginPage.dart';
-import 'package:gi_english_website/pages/SchoolAboutPage.dart';
-import 'package:gi_english_website/pages/SchoolCodingPage.dart';
-import 'package:gi_english_website/pages/SchoolCommunityFAQPage.dart';
-import 'package:gi_english_website/pages/SchoolCommunityNoticePage.dart';
-import 'package:gi_english_website/pages/SchoolCurriculumElePage.dart';
-import 'package:gi_english_website/pages/SchoolCurriculumHighSchoolPage.dart';
-import 'package:gi_english_website/pages/SchoolCurriculumMiddleSchoolPage.dart';
-import 'package:gi_english_website/pages/SchoolGalleryPage.dart';
-import 'package:gi_english_website/pages/SchoolMapPage.dart';
-import 'package:gi_english_website/pages/SchoolNZPage.dart';
-import 'package:gi_english_website/pages/JuniorLevelTestPage.dart';
-import 'package:gi_english_website/pages/SchoolLetsTalkPage.dart';
-import 'package:gi_english_website/pages/SchoolMainPage.dart';
-import 'package:gi_english_website/pages/SchoolOnlineClassroomPage.dart';
-import 'package:gi_english_website/pages/SchoolOnlineCurriculumPage.dart';
-import 'package:gi_english_website/pages/SchoolProgramPage.dart';
-import 'package:gi_english_website/pages/SchoolTeachersPage.dart';
-import 'package:gi_english_website/pages/WorkingAdminLoginPage.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AuthService.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/widget/ClassPlacementDialog.dart';
 
 class SiteNavItem {
   final String label;
-  final WidgetBuilder page;
+  final String path;
 
-  const SiteNavItem(this.label, this.page);
+  const SiteNavItem(this.label, this.path);
 }
 
 class SiteNavGroup {
@@ -42,47 +23,48 @@ class SiteNavGroup {
 class SiteNav {
   static final List<SiteNavGroup> academyGroups = [
     SiteNavGroup('소개', [
-      SiteNavItem('학원 홈', (_) => SchoolAboutPage()),
-      SiteNavItem('교원/운영시스템 소개', (_) => SchoolTeachersPage()),
-      SiteNavItem('상담/오시는 길', (_) => SchoolMapPage()),
+      SiteNavItem('학원 홈', AppRoutes.home),
+      SiteNavItem('교원/운영시스템 소개', AppRoutes.teachers),
+      SiteNavItem('상담/오시는 길', AppRoutes.map),
     ]),
     SiteNavGroup('프로그램', [
-      SiteNavItem('정규프로그램', (_) => SchoolProgramPage()),
-      SiteNavItem('선택프로그램', (_) => SchoolCodingPage()),
-      SiteNavItem('뉴질랜드프로그램', (_) => SchoolNZPage()),
+      SiteNavItem('정규프로그램', AppRoutes.program),
+      SiteNavItem('선택프로그램', AppRoutes.coding),
+      SiteNavItem('뉴질랜드프로그램', AppRoutes.nz),
     ]),
     SiteNavGroup('커리큘럼', [
-      SiteNavItem('정규 초등부', (_) => SchoolCurriculumElePage()),
-      SiteNavItem('정규 중등부', (_) => SchoolCurriculumMiddleSchoolPage()),
-      SiteNavItem('정규 고등부', (_) => SchoolCurriculumHighSchoolPage()),
+      SiteNavItem('정규 초등부', AppRoutes.curriculumEle),
+      SiteNavItem('정규 중등부', AppRoutes.curriculumMiddle),
+      SiteNavItem('정규 고등부', AppRoutes.curriculumHigh),
     ]),
     SiteNavGroup('커뮤니티', [
-      SiteNavItem('공지사항', (_) => SchoolCommunityNoticePage()),
-      SiteNavItem('갤러리', (_) => SchoolGalleryPage()),
-      SiteNavItem('FAQ', (_) => SchoolCommunityFAQPage()),
+      SiteNavItem('공지사항', AppRoutes.notices),
+      SiteNavItem('갤러리', AppRoutes.gallery),
+      SiteNavItem('FAQ', AppRoutes.faq),
     ]),
   ];
 
   static bool get isMemberLoggedIn => AuthService.currentUser != null;
 
   static void goHome(BuildContext context) {
-    MenuUtil.push(context, const SchoolAboutPage());
+    MenuUtil.go(context, AppRoutes.home);
   }
 
   /// 로그인 상태의 좌측 상단 로고. 온라인 메인으로 간다.
   static void goLogo(BuildContext context) {
     if (isMemberLoggedIn) {
-      MenuUtil.push(context, const SchoolMainPage());
+      MenuUtil.go(context, AppRoutes.online);
       return;
     }
     goHome(context);
   }
 
   static void goCourses(BuildContext context, {String? courseId}) {
-    MenuUtil.push(
-      context,
-      SchoolOnlineCurriculumPage(initialCourseId: courseId),
-    );
+    if (courseId != null && courseId.isNotEmpty) {
+      MenuUtil.go(context, AppRoutes.course(courseId));
+      return;
+    }
+    MenuUtil.go(context, AppRoutes.courses);
   }
 
   static void goCourse(BuildContext context, OnlineCourse course) {
@@ -91,45 +73,40 @@ class SiteNav {
 
   static void goClassroom(BuildContext context) {
     if (!isMemberLoggedIn) return;
-    MenuUtil.push(context, const SchoolOnlineClassroomPage());
+    MenuUtil.go(context, AppRoutes.classroom);
   }
 
   static void goLetsTalk(BuildContext context) {
-    MenuUtil.push(context, const SchoolLetsTalkPage());
+    MenuUtil.go(context, AppRoutes.letsTalk);
   }
 
   static void goAcademy(BuildContext context) {
-    MenuUtil.push(context, const SchoolAboutPage());
+    MenuUtil.go(context, AppRoutes.home);
   }
 
   static void goAcademyProgram(BuildContext context) {
-    MenuUtil.push(context, const SchoolProgramPage());
+    MenuUtil.go(context, AppRoutes.program);
   }
 
   static void goConsultation(BuildContext context) {
-    MenuUtil.push(context, const SchoolMapPage());
+    MenuUtil.go(context, AppRoutes.map);
   }
 
   static void goLogin(BuildContext context) {
-    MenuUtil.push(context, const MemberLoginPage());
+    MenuUtil.go(context, AppRoutes.login);
   }
 
   static void goAdminHub(BuildContext context) {
-    MenuUtil.push(context, const AdminOnlineHubPage());
+    MenuUtil.go(context, AppRoutes.admin);
   }
 
   static Future<void> goAdminLogin(BuildContext context) {
-    return Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => WorkingAdminLoginPage(category: 'general'),
-      ),
-    );
+    return MenuUtil.push(context, AppRoutes.adminLogin);
   }
 
   static void openJuniorLevelTest(BuildContext context) {
     if (!isMemberLoggedIn) return;
-    MenuUtil.push(context, const JuniorLevelTestPage());
+    MenuUtil.go(context, AppRoutes.levelTest);
   }
 
   static void openPlacement(BuildContext context) {
@@ -144,6 +121,6 @@ class SiteNav {
   }
 
   static void openPage(BuildContext context, SiteNavItem item) {
-    MenuUtil.push(context, item.page(context));
+    MenuUtil.go(context, item.path);
   }
 }

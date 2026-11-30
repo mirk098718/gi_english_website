@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
-import 'package:gi_english_website/pages/MemberRegisterPage.dart';
-import 'package:gi_english_website/pages/SchoolOnlineClassroomPage.dart';
 import 'package:gi_english_website/util/AuthService.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/MyWidget.dart';
@@ -94,7 +93,7 @@ class _MemberLoginPageState extends State<MemberLoginPage> {
 
     await AuthService.getAdminRole();
     _showMessage('로그인되었습니다.');
-    MenuUtil.push(context, SchoolOnlineClassroomPage());
+    MenuUtil.go(context, AppRoutes.classroom);
   }
 
   void _showMessage(String message, {bool isError = false}) {
@@ -210,7 +209,7 @@ class _MemberLoginPageState extends State<MemberLoginPage> {
                   SizedBox(height: 16),
                   TextButton(
                     onPressed: () {
-                      MenuUtil.push(context, MemberRegisterPage());
+                      MenuUtil.go(context, AppRoutes.register);
                     },
                     child: Text(
                       tr(context, "아직 회원이 아니신가요? 회원가입"),

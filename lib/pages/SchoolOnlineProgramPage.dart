@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
-import 'package:gi_english_website/pages/SchoolOnlineCurriculumPage.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/MyWidget.dart';
 import 'package:gi_english_website/util/Palette.dart';
@@ -122,7 +122,7 @@ class _SchoolOnlineProgramPageState extends State<SchoolOnlineProgramPage> {
           ),
         ),
         onPressed: () {
-          MenuUtil.push(context, const SchoolOnlineCurriculumPage());
+          MenuUtil.go(context, AppRoutes.courses);
         },
         child: Text(
           tr(context, "상품 구성 보기"),

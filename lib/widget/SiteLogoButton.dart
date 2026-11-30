@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:gi_english_website/pages/SchoolAboutPage.dart';
-import 'package:gi_english_website/pages/SchoolMainPage.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AuthService.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/widget/GleamMark.dart';
@@ -9,10 +8,10 @@ import 'package:gi_english_website/widget/GleamMark.dart';
 class SiteLogo {
   static void go(BuildContext context) {
     if (AuthService.currentUser != null) {
-      MenuUtil.push(context, const SchoolMainPage());
+      MenuUtil.go(context, AppRoutes.online);
       return;
     }
-    MenuUtil.push(context, const SchoolAboutPage());
+    MenuUtil.go(context, AppRoutes.home);
   }
 
   /// 관리자 앱바 왼쪽. 로고는 온라인 메인으로, 뒤로가기는 그대로 둔다.

@@ -41,7 +41,7 @@ class Administrator {
       await FirebaseAuth.instance
           .signInWithEmailAndPassword(email: adminId, password: adminPw);
       SnackbarUtil.showSnackBar("관리자 모드로 로그인 되었습니다", context);
-      MenuUtil.push(context, AdminVisitorViewPage());
+      MenuUtil.pushWidget(context, AdminVisitorViewPage());
     } on FirebaseAuthException catch (e) {
       //1. (초보) FirebaseAuth 개발자가 만든 문서를 본다.
       //2. (고수) FirebaseAuthException에 들어간다.

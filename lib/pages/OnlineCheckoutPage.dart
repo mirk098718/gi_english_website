@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
 import 'package:gi_english_website/class/OnlineCourse.dart';
 import 'package:gi_english_website/class/OnlinePlan.dart';
-import 'package:gi_english_website/pages/MemberLoginPage.dart';
-import 'package:gi_english_website/pages/OnlineTeacherSelectPage.dart';
 import 'package:gi_english_website/util/AuthService.dart';
 import 'package:gi_english_website/util/EnrollmentService.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
@@ -73,7 +72,7 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
 
   void _goTeacherSelect() {
     if (AuthService.currentUser == null) {
-      MenuUtil.push(context, MemberLoginPage());
+      MenuUtil.go(context, AppRoutes.login);
       return;
     }
     if (_selected == null) {
@@ -93,11 +92,11 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
     final course = _courseForPlan(_selected!);
     MenuUtil.push(
       context,
-      OnlineTeacherSelectPage(
-        course: course,
-        extendEnrollment: widget.extendEnrollment,
+      AppRoutes.teacherSelectPath(
+        courseId: course.id,
+        extend: widget.extendEnrollment,
         plan: _plan,
-        sessionCount: course.sessionsFor(_plan, sessions: _speakingSessions),
+        sessions: course.sessionsFor(_plan, sessions: _speakingSessions),
       ),
     );
   }
@@ -113,7 +112,7 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
 
   Future<void> _paySelected() async {
     if (AuthService.currentUser == null) {
-      MenuUtil.push(context, MemberLoginPage());
+      MenuUtil.go(context, AppRoutes.login);
       return;
     }
     final course = _selected == null ? null : _courseForPlan(_selected!);
@@ -152,7 +151,7 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
 
   Future<void> _payExtension() async {
     if (AuthService.currentUser == null) {
-      MenuUtil.push(context, MemberLoginPage());
+      MenuUtil.go(context, AppRoutes.login);
       return;
     }
     final course = _selected;
@@ -170,7 +169,10 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
       if (!mounted) return;
       MenuUtil.push(
         context,
-        OnlineTeacherSelectPage(course: course, extendEnrollment: true),
+        AppRoutes.teacherSelectPath(
+          courseId: course.id,
+          extend: true,
+        ),
       );
       return;
     }
@@ -313,7 +315,7 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
                       backgroundColor: Palette.secondaryDark,
                       foregroundColor: Palette.white,
                     ),
-                    onPressed: () => MenuUtil.push(context, MemberLoginPage()),
+                    onPressed: () => MenuUtil.go(context, AppRoutes.login),
                     child:
                         Text(tr(context, "회원 로그인"), style: TextStyle(fontFamily: "Jalnan")),
                   ),

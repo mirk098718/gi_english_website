@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
-import 'package:gi_english_website/pages/OnlineCheckoutPage.dart';
-import 'package:gi_english_website/pages/SchoolOnlineClassroomPage.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/EnrollmentService.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/Palette.dart';
@@ -180,11 +179,7 @@ class _PaymentResultPageState extends State<PaymentResultPage> {
                             minimumSize: Size(double.infinity, 48),
                           ),
                           onPressed: () {
-                            Navigator.of(context).pushAndRemoveUntil(
-                              MaterialPageRoute(
-                                  builder: (_) => SchoolOnlineClassroomPage()),
-                              (route) => false,
-                            );
+                            MenuUtil.go(context, AppRoutes.classroom);
                           },
                           child: Text(tr(context, "내 강의실로 이동"),
                               style: TextStyle(fontFamily: "Jalnan")),
@@ -197,7 +192,7 @@ class _PaymentResultPageState extends State<PaymentResultPage> {
                             minimumSize: Size(double.infinity, 48),
                           ),
                           onPressed: () {
-                            MenuUtil.push(context, OnlineCheckoutPage());
+                            MenuUtil.go(context, AppRoutes.checkout);
                           },
                           child: Text(tr(context, "다시 결제하기"),
                               style: TextStyle(fontFamily: "Jalnan")),

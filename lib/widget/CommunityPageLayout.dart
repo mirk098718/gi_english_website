@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
-import 'package:gi_english_website/pages/SchoolConsultationPage.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/MyWidget.dart';
 import 'package:gi_english_website/util/Palette.dart';
@@ -90,7 +90,7 @@ class _CommunityPageLayoutState extends State<CommunityPageLayout> {
         },
         onTap: () {
           if (!isCurrent) {
-            MenuUtil.push(context, buttonState.nextPage);
+            MenuUtil.go(context, buttonState.path);
           }
         },
       ));
@@ -143,7 +143,7 @@ class _CommunityPageLayoutState extends State<CommunityPageLayout> {
                       foregroundColor: Palette.black,
                     ),
                     onPressed: () {
-                      MenuUtil.push(context, SchoolConsultationPage());
+                      MenuUtil.go(context, AppRoutes.map);
                     },
                     child: Text(
                       tr(context, "상담신청"),
@@ -209,7 +209,7 @@ class _CommunityPageLayoutState extends State<CommunityPageLayout> {
         },
         onTap: () {
           if (!isCurrent) {
-            MenuUtil.push(context, buttonState.nextPage);
+            MenuUtil.go(context, buttonState.path);
           }
         },
       ));

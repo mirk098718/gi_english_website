@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:gi_english_website/pages/SchoolConsultationPage.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/Palette.dart';
 
@@ -96,7 +96,7 @@ class AcademyHeroBanner extends StatelessWidget {
                     foregroundColor: Palette.black,
                   ),
                   onPressed: onButtonPressed ??
-                      () => MenuUtil.push(context, SchoolConsultationPage()),
+                      () => MenuUtil.go(context, AppRoutes.map),
                   child: Text(
                     buttonLabel,
                     textAlign: TextAlign.center,

@@ -20,9 +20,9 @@ import 'package:gi_english_website/util/Palette.dart';
 import 'package:gi_english_website/util/QuizResultBridge.dart';
 import 'package:gi_english_website/util/QuizResultService.dart';
 import 'package:gi_english_website/util/JitsiJoin.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/UrlIUtil.dart';
-import 'package:gi_english_website/pages/OnlineCheckoutPage.dart';
 import 'package:gi_english_website/widget/MobileSchoolLayout.dart';
 import 'package:gi_english_website/widget/OnlineProgramSideMenu.dart';
 import 'package:gi_english_website/widget/WebSchoolLayout.dart';
@@ -596,11 +596,11 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
   void _openExtension() {
     MenuUtil.push(
       context,
-      OnlineCheckoutPage(
-        initialCourseId: widget.course.id,
-        extendEnrollment: true,
-        initialPlan: _enrollment?.plan,
-        initialSessions: _enrollment?.plan == OnlinePlan.speaking
+      AppRoutes.checkoutPath(
+        courseId: widget.course.id,
+        extend: true,
+        plan: _enrollment?.plan,
+        sessions: _enrollment?.plan == OnlinePlan.speaking
             ? _enrollment?.totalSessions
             : null,
       ),

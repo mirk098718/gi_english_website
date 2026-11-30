@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
-import 'package:gi_english_website/pages/SchoolCommunityNoticePage.dart';
-import 'package:gi_english_website/pages/SchoolConsultationPage.dart';
-import 'package:gi_english_website/pages/SchoolGalleryPage.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/MyWidget.dart';
 import 'package:gi_english_website/util/Palette.dart';
@@ -23,10 +21,9 @@ class SchoolCommunityFAQPage extends StatefulWidget {
 
 class _SchoolCommunityFAQPageState extends State<SchoolCommunityFAQPage> {
   List<ButtonState> buttonStateList = [
-    ButtonState("Notice Board", BehaviorColor.colorOnDefault,
-        SchoolCommunityNoticePage()),
-    ButtonState("Gallery", BehaviorColor.colorOnDefault, SchoolGalleryPage()),
-    ButtonState("FAQ", BehaviorColor.colorOnClick, SchoolCommunityFAQPage()),
+    ButtonState("Notice Board", BehaviorColor.colorOnDefault, AppRoutes.notices),
+    ButtonState("Gallery", BehaviorColor.colorOnDefault, AppRoutes.gallery),
+    ButtonState("FAQ", BehaviorColor.colorOnClick, AppRoutes.faq),
   ];
 
   @override
@@ -89,7 +86,7 @@ class _SchoolCommunityFAQPageState extends State<SchoolCommunityFAQPage> {
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 
@@ -186,7 +183,7 @@ class _SchoolCommunityFAQPageState extends State<SchoolCommunityFAQPage> {
                       backgroundColor: Palette.black,
                     ),
                     onPressed: () {
-                      MenuUtil.push(context, SchoolConsultationPage());
+                      MenuUtil.go(context, AppRoutes.map);
                     },
                     child: Text(tr(context, "상담신청"),
                         textAlign: TextAlign.center,
@@ -253,7 +250,7 @@ class _SchoolCommunityFAQPageState extends State<SchoolCommunityFAQPage> {
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 
@@ -320,7 +317,7 @@ class _SchoolCommunityFAQPageState extends State<SchoolCommunityFAQPage> {
                           TextStyle(fontFamily: "Jalnan", color: Palette.white),
                     ),
                     onPressed: () {
-                      MenuUtil.push(context, SchoolConsultationPage());
+                      MenuUtil.go(context, AppRoutes.map);
                     },
                     style: ElevatedButton.styleFrom(
                       foregroundColor: Palette.black,

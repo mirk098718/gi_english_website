@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/class/JuniorCurriculum.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/class/OnlineCourse.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
 import 'package:gi_english_website/pages/SchoolOnlineJuniorCurriculumPage.dart';
-import 'package:gi_english_website/pages/SchoolNZPage.dart';
-import 'package:gi_english_website/pages/SchoolProgramPage.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/MyWidget.dart';
 import 'package:gi_english_website/util/Palette.dart';
@@ -22,9 +21,9 @@ class SchoolCodingPage extends StatefulWidget {
 
 class _SchoolCodingPageState extends State<SchoolCodingPage> {
   List<ButtonState> buttonStateList = [
-    ButtonState("정규프로그램", BehaviorColor.colorOnDefault, SchoolProgramPage()),
-    ButtonState("선택프로그램", BehaviorColor.colorOnClick, SchoolCodingPage()),
-    ButtonState("뉴질랜드프로그램", BehaviorColor.colorOnDefault, SchoolNZPage()),
+    ButtonState("정규프로그램", BehaviorColor.colorOnDefault, AppRoutes.program),
+    ButtonState("선택프로그램", BehaviorColor.colorOnClick, AppRoutes.coding),
+    ButtonState("뉴질랜드프로그램", BehaviorColor.colorOnDefault, AppRoutes.nz),
   ];
   @override
   Widget build(BuildContext context) {
@@ -86,7 +85,7 @@ class _SchoolCodingPageState extends State<SchoolCodingPage> {
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 
@@ -174,7 +173,7 @@ class _SchoolCodingPageState extends State<SchoolCodingPage> {
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 

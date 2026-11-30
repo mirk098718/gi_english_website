@@ -5,6 +5,7 @@ import 'package:gi_english_website/util/html_stub.dart'
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/class/OnlineCourse.dart';
 import 'package:gi_english_website/class/TeacherClassBands.dart';
 import 'package:gi_english_website/util/AuthService.dart';
@@ -48,12 +49,11 @@ class AdminTeacherSchedulePage extends StatefulWidget {
     String teacherUid = '',
   }) {
     if (kIsWeb) {
-      final params = <String, String>{'view': 'schedule'};
-      if (showAllBookings) params['all'] = '1';
-      if (teacherUid.isNotEmpty) params['teacher'] = teacherUid;
-      final url = Uri.parse(html.window.location.origin)
-          .replace(queryParameters: params)
-          .toString();
+      final path = AppRoutes.schedulePath(
+        showAllBookings: showAllBookings,
+        teacherUid: teacherUid,
+      );
+      final url = '${html.window.location.origin}$path';
       html.window.open(url, 'giSchedule');
       return;
     }

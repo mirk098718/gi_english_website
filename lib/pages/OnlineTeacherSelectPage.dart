@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
 import 'package:gi_english_website/class/JuniorLevel.dart';
 import 'package:gi_english_website/class/OnlineCourse.dart';
 import 'package:gi_english_website/class/OnlinePlan.dart';
 import 'package:gi_english_website/class/OnlineNativeTeacher.dart';
-import 'package:gi_english_website/pages/MemberLoginPage.dart';
 import 'package:gi_english_website/util/AuthService.dart';
 import 'package:gi_english_website/util/EnrollmentService.dart';
 import 'package:gi_english_website/util/FixedWeeklySchedule.dart';
@@ -177,7 +177,7 @@ class _OnlineTeacherSelectPageState extends State<OnlineTeacherSelectPage> {
 
   Future<void> _startPayment() async {
     if (AuthService.currentUser == null) {
-      MenuUtil.push(context, MemberLoginPage());
+      MenuUtil.go(context, AppRoutes.login);
       return;
     }
     if (_selected == null) {

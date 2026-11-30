@@ -4,12 +4,10 @@ import 'dart:typed_data';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
 import 'package:gi_english_website/class/OnlineCourse.dart';
 import 'package:gi_english_website/class/OnlinePlan.dart';
-import 'package:gi_english_website/pages/MemberLoginPage.dart';
-import 'package:gi_english_website/pages/OnlineCheckoutPage.dart';
-import 'package:gi_english_website/pages/OnlineCourseDetailPage.dart';
 import 'package:gi_english_website/util/AuthService.dart';
 import 'package:gi_english_website/util/EnrollmentService.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
@@ -497,7 +495,7 @@ class _SchoolOnlineClassroomPageState extends State<SchoolOnlineClassroomPage> {
                 ),
               ),
               onPressed: () {
-                MenuUtil.push(context, MemberLoginPage());
+                MenuUtil.go(context, AppRoutes.login);
               },
               child: Text(
                 tr(context, "회원 로그인"),
@@ -608,7 +606,7 @@ class _SchoolOnlineClassroomPageState extends State<SchoolOnlineClassroomPage> {
                     alignment: Alignment.centerLeft,
                     child: OutlinedButton.icon(
                       onPressed: () {
-                        MenuUtil.push(context, OnlineCheckoutPage());
+                        MenuUtil.go(context, AppRoutes.checkout);
                       },
                       icon: Icon(Icons.add_shopping_cart, size: 16),
                       label: Text(tr(context, "다른 프로그램 결제하기"),
@@ -661,7 +659,7 @@ class _SchoolOnlineClassroomPageState extends State<SchoolOnlineClassroomPage> {
               foregroundColor: Palette.white,
             ),
             onPressed: () {
-              MenuUtil.push(context, OnlineCheckoutPage());
+              MenuUtil.go(context, AppRoutes.checkout);
             },
             child: Text(tr(context, "프로그램 결제하기"), style: TextStyle(fontFamily: "Jalnan")),
           ),
@@ -673,11 +671,11 @@ class _SchoolOnlineClassroomPageState extends State<SchoolOnlineClassroomPage> {
   void _openExtension(EnrollmentRecord enrollment) {
     MenuUtil.push(
       context,
-      OnlineCheckoutPage(
-        initialCourseId: enrollment.courseId,
-        extendEnrollment: true,
-        initialPlan: enrollment.plan,
-        initialSessions: enrollment.plan == OnlinePlan.speaking
+      AppRoutes.checkoutPath(
+        courseId: enrollment.courseId,
+        extend: true,
+        plan: enrollment.plan,
+        sessions: enrollment.plan == OnlinePlan.speaking
             ? enrollment.totalSessions
             : null,
       ),
@@ -701,7 +699,7 @@ class _SchoolOnlineClassroomPageState extends State<SchoolOnlineClassroomPage> {
       children: [
         InkWell(
       onTap: () {
-        MenuUtil.push(context, OnlineCourseDetailPage(course: course));
+        MenuUtil.push(context, AppRoutes.classroomCourse(course.id));
       },
       child: Container(
         width: double.maxFinite,

@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/class/OnlineCourse.dart';
 import 'package:gi_english_website/class/OnlinePlan.dart';
-import 'package:gi_english_website/pages/MemberLoginPage.dart';
-import 'package:gi_english_website/pages/OnlineTeacherSelectPage.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
 import 'package:gi_english_website/util/AuthService.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
@@ -119,7 +118,7 @@ class _SchoolOnlineCurriculumPageState
 
   void _goTeacherSelect() {
     if (AuthService.currentUser == null) {
-      MenuUtil.push(context, MemberLoginPage());
+      MenuUtil.go(context, AppRoutes.login);
       return;
     }
     final course = _selectedCourse;
@@ -135,14 +134,17 @@ class _SchoolOnlineCurriculumPageState
     }
     MenuUtil.push(
       context,
-      OnlineTeacherSelectPage(course: course, plan: OnlinePlan.bundle),
+      AppRoutes.teacherSelectPath(
+        courseId: course.id,
+        plan: OnlinePlan.bundle,
+      ),
     );
   }
 
   Future<void> _payLecture() async {
     if (_lecturePaying) return;
     if (AuthService.currentUser == null) {
-      MenuUtil.push(context, MemberLoginPage());
+      MenuUtil.go(context, AppRoutes.login);
       return;
     }
     final course = _lectureCourse;
@@ -190,15 +192,15 @@ class _SchoolOnlineCurriculumPageState
 
   void _goSpeakingTeacher() {
     if (AuthService.currentUser == null) {
-      MenuUtil.push(context, MemberLoginPage());
+      MenuUtil.go(context, AppRoutes.login);
       return;
     }
     MenuUtil.push(
       context,
-      OnlineTeacherSelectPage(
-        course: OnlineCourse.speaking,
+      AppRoutes.teacherSelectPath(
+        courseId: OnlineCourse.speaking.id,
         plan: OnlinePlan.speaking,
-        sessionCount: _speakingSessions,
+        sessions: _speakingSessions,
       ),
     );
   }

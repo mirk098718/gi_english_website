@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
-import 'package:gi_english_website/pages/SchoolAboutPage.dart';
-import 'package:gi_english_website/pages/SchoolConsultationPage.dart';
-import 'package:gi_english_website/pages/SchoolMapPage.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/MyWidget.dart';
 import 'package:gi_english_website/util/Palette.dart';
@@ -23,10 +21,9 @@ class SchoolTeachersPage extends StatefulWidget {
 
 class _SchoolTeachersPageState extends State<SchoolTeachersPage> {
   List<ButtonState> buttonStateList = [
-    ButtonState("Gi글림아일랜드", BehaviorColor.colorOnDefault, SchoolAboutPage()),
-    ButtonState(
-        "교원/운영시스템 소개", BehaviorColor.colorOnClick, SchoolTeachersPage()),
-    ButtonState("상담/오시는 길", BehaviorColor.colorOnDefault, SchoolMapPage()),
+    ButtonState("Gi글림아일랜드", BehaviorColor.colorOnDefault, AppRoutes.home),
+    ButtonState("교원/운영시스템 소개", BehaviorColor.colorOnClick, AppRoutes.teachers),
+    ButtonState("상담/오시는 길", BehaviorColor.colorOnDefault, AppRoutes.map),
   ];
 
   @override
@@ -89,7 +86,7 @@ class _SchoolTeachersPageState extends State<SchoolTeachersPage> {
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 
@@ -294,7 +291,7 @@ class _SchoolTeachersPageState extends State<SchoolTeachersPage> {
                       foregroundColor: Palette.black,
                     ),
                     onPressed: () {
-                      MenuUtil.push(context, SchoolConsultationPage());
+                      MenuUtil.go(context, AppRoutes.map);
                     },
                     child: Text(tr(context, "상담신청"),
                         textAlign: TextAlign.center,
@@ -361,7 +358,7 @@ class _SchoolTeachersPageState extends State<SchoolTeachersPage> {
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 
@@ -428,7 +425,7 @@ class _SchoolTeachersPageState extends State<SchoolTeachersPage> {
                           TextStyle(fontFamily: "Jalnan", color: Palette.white),
                     ),
                     onPressed: () {
-                      MenuUtil.push(context, SchoolConsultationPage());
+                      MenuUtil.go(context, AppRoutes.map);
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Palette.accent,

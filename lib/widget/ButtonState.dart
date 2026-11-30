@@ -14,9 +14,9 @@ class BehaviorColor {
 class ButtonState {
   String label;
   Color color;
-  Widget nextPage;
+  String path;
 
-  ButtonState(this.label, this.color, this.nextPage);
+  ButtonState(this.label, this.color, this.path);
 }
 
 class NoticeBoardEntry {

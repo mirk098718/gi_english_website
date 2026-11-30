@@ -2,9 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/class/FAQ.dart';
-import 'package:gi_english_website/pages/SchoolGalleryPage.dart';
-import 'package:gi_english_website/pages/SchoolCommunityNoticePage.dart';
 import 'package:gi_english_website/pages/AdminFAQWritePage.dart';
 import 'package:gi_english_website/util/Palette.dart';
 import 'package:gi_english_website/util/FAQService.dart';
@@ -27,12 +26,9 @@ class _SchoolCommunityBoardPageState extends State<SchoolCommunityBoardPage> {
   StreamSubscription? _roleSub;
 
   List<ButtonState> get buttonStateList => [
-        ButtonState("Notice Board", BehaviorColor.colorOnDefault,
-            SchoolCommunityNoticePage()),
-        ButtonState(
-            "FAQ", BehaviorColor.colorOnClick, SchoolCommunityBoardPage()),
-        ButtonState(
-            "Gallery", BehaviorColor.colorOnDefault, SchoolGalleryPage()),
+        ButtonState("Notice Board", BehaviorColor.colorOnDefault, AppRoutes.notices),
+        ButtonState("FAQ", BehaviorColor.colorOnClick, AppRoutes.board),
+        ButtonState("Gallery", BehaviorColor.colorOnDefault, AppRoutes.gallery),
       ];
 
   @override

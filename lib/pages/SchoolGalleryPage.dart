@@ -2,10 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
-import 'package:gi_english_website/pages/SchoolConsultationPage.dart';
-import 'package:gi_english_website/pages/SchoolCommunityNoticePage.dart';
-import 'package:gi_english_website/pages/SchoolCommunityBoardPage.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/MyWidget.dart';
 import 'package:gi_english_website/util/Palette.dart';
@@ -29,11 +27,9 @@ class SchoolGalleryPage extends StatefulWidget {
 
 class _SchoolGalleryPageState extends State<SchoolGalleryPage> {
   List<ButtonState> buttonStateList = [
-    ButtonState("Notice Board", BehaviorColor.colorOnDefault,
-        SchoolCommunityNoticePage()),
-    ButtonState(
-        "FAQ", BehaviorColor.colorOnDefault, SchoolCommunityBoardPage()),
-    ButtonState("Gallery", BehaviorColor.colorOnClick, SchoolGalleryPage()),
+    ButtonState("Notice Board", BehaviorColor.colorOnDefault, AppRoutes.notices),
+    ButtonState("FAQ", BehaviorColor.colorOnDefault, AppRoutes.board),
+    ButtonState("Gallery", BehaviorColor.colorOnClick, AppRoutes.gallery),
   ];
 
   bool isAdmin = false;
@@ -150,7 +146,7 @@ class _SchoolGalleryPageState extends State<SchoolGalleryPage> {
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 
@@ -398,7 +394,7 @@ class _SchoolGalleryPageState extends State<SchoolGalleryPage> {
                       backgroundColor: Palette.black,
                     ),
                     onPressed: () {
-                      MenuUtil.push(context, SchoolConsultationPage());
+                      MenuUtil.go(context, AppRoutes.map);
                     },
                     child: Text(tr(context, "상담신청"),
                         textAlign: TextAlign.center,
@@ -464,7 +460,7 @@ class _SchoolGalleryPageState extends State<SchoolGalleryPage> {
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 
@@ -526,7 +522,7 @@ class _SchoolGalleryPageState extends State<SchoolGalleryPage> {
                           TextStyle(fontFamily: "Jalnan", color: Palette.white),
                     ),
                     onPressed: () {
-                      MenuUtil.push(context, SchoolConsultationPage());
+                      MenuUtil.go(context, AppRoutes.map);
                     },
                     style: ElevatedButton.styleFrom(
                       foregroundColor: Palette.black,

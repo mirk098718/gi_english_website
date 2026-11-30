@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
-import 'package:gi_english_website/pages/SchoolConsultationPage.dart';
-import 'package:gi_english_website/pages/SchoolCurriculumHighSchoolPage.dart';
-import 'package:gi_english_website/pages/SchoolCurriculumMiddleSchoolPage.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/MyWidget.dart';
 import 'package:gi_english_website/util/Palette.dart';
@@ -24,11 +22,9 @@ class SchoolCurriculumElePage extends StatefulWidget {
 
 class _SchoolCurriculumElePageState extends State<SchoolCurriculumElePage> {
   List<ButtonState> buttonStateList = [
-    ButtonState("정규초등부", BehaviorColor.colorOnClick, SchoolCurriculumElePage()),
-    ButtonState("정규중등부", BehaviorColor.colorOnDefault,
-        SchoolCurriculumMiddleSchoolPage()),
-    ButtonState("정규고등부", BehaviorColor.colorOnDefault,
-        SchoolCurriculumHighSchoolPage()),
+    ButtonState("정규초등부", BehaviorColor.colorOnClick, AppRoutes.curriculumEle),
+    ButtonState("정규중등부", BehaviorColor.colorOnDefault, AppRoutes.curriculumMiddle),
+    ButtonState("정규고등부", BehaviorColor.colorOnDefault, AppRoutes.curriculumHigh),
   ];
 
   @override
@@ -83,7 +79,7 @@ class _SchoolCurriculumElePageState extends State<SchoolCurriculumElePage> {
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 
@@ -216,7 +212,7 @@ class _SchoolCurriculumElePageState extends State<SchoolCurriculumElePage> {
                       foregroundColor: Palette.black,
                     ),
                     onPressed: () {
-                      MenuUtil.push(context, SchoolConsultationPage());
+                      MenuUtil.go(context, AppRoutes.map);
                     },
                     child: Text(tr(context, "상담신청"),
                         textAlign: TextAlign.center,
@@ -282,7 +278,7 @@ class _SchoolCurriculumElePageState extends State<SchoolCurriculumElePage> {
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 
@@ -354,7 +350,7 @@ class _SchoolCurriculumElePageState extends State<SchoolCurriculumElePage> {
                           padding: EdgeInsets.zero,
                         ),
                         onPressed: () {
-                          MenuUtil.push(context, SchoolConsultationPage());
+                          MenuUtil.go(context, AppRoutes.map);
                         },
                         child: Text(
                           tr(context, "상담신청"),

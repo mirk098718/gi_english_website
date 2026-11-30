@@ -1,10 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
 import 'package:gi_english_website/class/TalkCopy.dart';
 import 'package:gi_english_website/class/TalkRoom.dart';
-import 'package:gi_english_website/pages/MemberLoginPage.dart';
 import 'package:gi_english_website/util/AuthService.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/MyWidget.dart';
@@ -32,7 +32,7 @@ class _SchoolLetsTalkPageState extends State<SchoolLetsTalkPage> {
 
   Future<bool> _requireLogin() async {
     if (_loggedIn) return true;
-    MenuUtil.push(context, const MemberLoginPage());
+    MenuUtil.go(context, AppRoutes.login);
     return false;
   }
 
@@ -525,7 +525,7 @@ class _SchoolLetsTalkPageState extends State<SchoolLetsTalkPage> {
           ),
           const SizedBox(height: 14),
           FilledButton(
-            onPressed: () => MenuUtil.push(context, const MemberLoginPage()),
+            onPressed: () => MenuUtil.go(context, AppRoutes.login),
             style: FilledButton.styleFrom(
               backgroundColor: Palette.talkCoral,
               foregroundColor: Palette.white,

@@ -2,9 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
-import 'package:gi_english_website/pages/MemberLoginPage.dart';
-import 'package:gi_english_website/pages/SchoolOnlineClassroomPage.dart';
 import 'package:gi_english_website/util/AuthService.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/MyWidget.dart';
@@ -155,7 +154,7 @@ class _MemberRegisterPageState extends State<MemberRegisterPage> {
     }
 
     _showMessage('회원가입이 완료되었습니다.');
-    MenuUtil.push(context, SchoolOnlineClassroomPage());
+    MenuUtil.go(context, AppRoutes.classroom);
   }
 
   void _showMessage(String message, {bool isError = false}) {
@@ -355,7 +354,7 @@ class _MemberRegisterPageState extends State<MemberRegisterPage> {
                   SizedBox(height: 12),
                   TextButton(
                     onPressed: () {
-                      MenuUtil.push(context, MemberLoginPage());
+                      MenuUtil.go(context, AppRoutes.login);
                     },
                     child: Text(
                       tr(context, "이미 회원이신가요? 로그인"),

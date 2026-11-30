@@ -1,10 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
-import 'package:gi_english_website/pages/SchoolCodingPage.dart';
-import 'package:gi_english_website/pages/SchoolConsultationPage.dart';
-import 'package:gi_english_website/pages/SchoolNZPage.dart';
-import 'package:gi_english_website/pages/SchoolProgramPage.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/MyWidget.dart';
 import 'package:gi_english_website/util/Palette.dart';
@@ -24,9 +21,9 @@ class SchoolCampPage extends StatefulWidget {
 
 class _SchoolCampPageState extends State<SchoolCampPage> {
   List<ButtonState> buttonStateList = [
-    ButtonState("정규프로그램", BehaviorColor.colorOnDefault, SchoolProgramPage()),
-    ButtonState("선택프로그램", BehaviorColor.colorOnDefault, SchoolCodingPage()),
-    ButtonState("뉴질랜드프로그램", BehaviorColor.colorOnDefault, SchoolNZPage()),
+    ButtonState("정규프로그램", BehaviorColor.colorOnDefault, AppRoutes.program),
+    ButtonState("선택프로그램", BehaviorColor.colorOnDefault, AppRoutes.coding),
+    ButtonState("뉴질랜드프로그램", BehaviorColor.colorOnDefault, AppRoutes.nz),
   ];
   @override
   Widget build(BuildContext context) {
@@ -88,7 +85,7 @@ class _SchoolCampPageState extends State<SchoolCampPage> {
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 
@@ -215,7 +212,7 @@ class _SchoolCampPageState extends State<SchoolCampPage> {
                       foregroundColor: Palette.black,
                     ),
                     onPressed: () {
-                      MenuUtil.push(context, SchoolConsultationPage());
+                      MenuUtil.go(context, AppRoutes.map);
                     },
                     child: Text(tr(context, "상담신청"),
                         textAlign: TextAlign.center,
@@ -282,7 +279,7 @@ class _SchoolCampPageState extends State<SchoolCampPage> {
           setState(() {});
         },
         onTap: () {
-          MenuUtil.push(context, buttonState.nextPage);
+          MenuUtil.go(context, buttonState.path);
         },
       ));
 
@@ -349,7 +346,7 @@ class _SchoolCampPageState extends State<SchoolCampPage> {
                           TextStyle(fontFamily: "Jalnan", color: Palette.white),
                     ),
                     onPressed: () {
-                      MenuUtil.push(context, SchoolConsultationPage());
+                      MenuUtil.go(context, AppRoutes.map);
                     },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color.fromRGBO(139, 92, 246, 1),

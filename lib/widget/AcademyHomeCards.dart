@@ -1,12 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:gi_english_website/pages/SchoolCodingPage.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/widget/AcademyHeroBanner.dart';
-import 'package:gi_english_website/pages/SchoolCurriculumElePage.dart';
-import 'package:gi_english_website/pages/SchoolCurriculumHighSchoolPage.dart';
-import 'package:gi_english_website/pages/SchoolCurriculumMiddleSchoolPage.dart';
-import 'package:gi_english_website/pages/SchoolMapPage.dart';
-import 'package:gi_english_website/pages/SchoolNZPage.dart';
-import 'package:gi_english_website/pages/SchoolTeachersPage.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/Palette.dart';
@@ -87,32 +81,32 @@ class AcademyHomeCards extends StatelessWidget {
         title: '초등부',
         subtitle: '예비초~초6 · 오후 수업',
         imageAsset: AcademyHeroBanner.elementary,
-        onTap: () => MenuUtil.push(context, SchoolCurriculumElePage()),
+        onTap: () => MenuUtil.go(context, AppRoutes.curriculumEle),
       ),
       _AcademyItem(
         title: '중등부',
         subtitle: '예비중·중학생 · 저녁 수업',
         imageAsset: AcademyHeroBanner.middle,
         onTap: () =>
-            MenuUtil.push(context, SchoolCurriculumMiddleSchoolPage()),
+            MenuUtil.go(context, AppRoutes.curriculumMiddle),
       ),
       _AcademyItem(
         title: '고등부',
         subtitle: '예비고·고등학생 · 곧 공개',
         imageAsset: AcademyHeroBanner.high,
-        onTap: () => MenuUtil.push(context, SchoolCurriculumHighSchoolPage()),
+        onTap: () => MenuUtil.go(context, AppRoutes.curriculumHigh),
       ),
       _AcademyItem(
         title: '선택 프로그램',
         subtitle: '주니어 화상 · 프리토킹',
         imageAsset: AcademyHeroBanner.coding,
-        onTap: () => MenuUtil.push(context, SchoolCodingPage()),
+        onTap: () => MenuUtil.go(context, AppRoutes.coding),
       ),
       _AcademyItem(
         title: '뉴질랜드',
         subtitle: '해외 연계 프로그램',
         imageAsset: AcademyHeroBanner.nz,
-        onTap: () => MenuUtil.push(context, SchoolNZPage()),
+        onTap: () => MenuUtil.go(context, AppRoutes.nz),
       ),
     ];
   }
@@ -123,13 +117,13 @@ class AcademyHomeCards extends StatelessWidget {
         title: '교원/운영시스템 소개',
         subtitle: '원어민 · 한국인 선생님 · 운영시스템',
         imageAsset: AcademyHeroBanner.teachers,
-        onTap: () => MenuUtil.push(context, SchoolTeachersPage()),
+        onTap: () => MenuUtil.go(context, AppRoutes.teachers),
       ),
       _AcademyItem(
         title: '상담/오시는 길',
         subtitle: '레벨 상담 · 파주 운정',
         imageAsset: AcademyHeroBanner.map,
-        onTap: () => MenuUtil.push(context, SchoolMapPage()),
+        onTap: () => MenuUtil.go(context, AppRoutes.map),
       ),
     ];
   }
