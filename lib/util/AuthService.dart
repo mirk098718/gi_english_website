@@ -500,12 +500,16 @@ class AuthService {
 
   /// 회원을 강사에게 배정하거나 배정을 해제한다. teacherId가 빈 문자열이면 해제.
   /// 수강생 내 강의실이 보는 nativeTeacher* 필드와 수강 배정 문서도 함께 맞춘다.
+  /// 메인 관리자만 호출할 수 있다.
   static Future<String?> assignMemberToTeacher({
     required String memberId,
     required String teacherId,
     bool moveConfirmed = false,
   }) async {
     try {
+      if (!await isAdmin()) {
+        return '메인 관리자만 강사를 배정할 수 있습니다.';
+      }
       String profileId = '';
       String name = '';
       String email = '';

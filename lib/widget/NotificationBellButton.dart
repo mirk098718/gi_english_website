@@ -82,71 +82,167 @@ class _NotificationBellButtonState extends State<NotificationBellButton>
   }
 
   Future<void> _openDetail(AppNotification item) async {
+    // 읽음만 표시. 삭제는 누르기 전까지 목록에 남긴다.
+    await SiteAlertCenter.instance.markRead(item);
+    if (!mounted) return;
+
+    final replyCtrl = TextEditingController();
+    var sending = false;
+    final canReply =
+        item.isDirectMessage && item.senderId.trim().isNotEmpty;
+
     await showDialog<void>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
-          title: Text(
-            item.title,
-            style: const TextStyle(fontFamily: 'Jalnan', fontSize: 16),
-          ),
-          content: SizedBox(
-            width: 360,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (item.senderName.trim().isNotEmpty) ...[
-                  Text(
-                    tf(context, '보낸 사람: {p0}', {'p0': item.senderName.trim()}),
-                    style: TextStyle(
-                      fontFamily: 'NotoSansKR',
-                      fontSize: 12,
-                      color: Palette.grey600,
+        return StatefulBuilder(
+          builder: (context, setLocal) {
+            return AlertDialog(
+              title: Text(
+                item.title,
+                style: const TextStyle(fontFamily: 'Jalnan', fontSize: 16),
+              ),
+              content: SizedBox(
+                width: 360,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (item.senderName.trim().isNotEmpty) ...[
+                      Text(
+                        tf(context, '보낸 사람: {p0}',
+                            {'p0': item.senderName.trim()}),
+                        style: TextStyle(
+                          fontFamily: 'NotoSansKR',
+                          fontSize: 12,
+                          color: Palette.grey600,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    Text(
+                      item.body,
+                      style: TextStyle(
+                        fontFamily: 'NotoSansKR',
+                        fontSize: 14,
+                        height: 1.5,
+                        color: Palette.grey800,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                Text(
-                  item.body,
-                  style: TextStyle(
-                    fontFamily: 'NotoSansKR',
-                    fontSize: 14,
-                    height: 1.5,
-                    color: Palette.grey800,
-                  ),
+                    const SizedBox(height: 12),
+                    Text(
+                      _timeLabel(item.createdAt),
+                      style: TextStyle(
+                        fontFamily: 'NotoSansKR',
+                        fontSize: 11,
+                        color: Palette.grey500,
+                      ),
+                    ),
+                    if (canReply) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        tr(context, '답장'),
+                        style: TextStyle(
+                          fontFamily: 'NotoSansKR',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Palette.secondaryDark,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: replyCtrl,
+                        maxLines: 4,
+                        maxLength: NotificationService.maxBodyLength,
+                        enabled: !sending,
+                        decoration: InputDecoration(
+                          hintText: tr(context, '메시지를 입력하세요.'),
+                          border: const OutlineInputBorder(),
+                        ),
+                        style: const TextStyle(fontFamily: 'NotoSansKR'),
+                      ),
+                    ],
+                  ],
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  _timeLabel(item.createdAt),
-                  style: TextStyle(
-                    fontFamily: 'NotoSansKR',
-                    fontSize: 11,
-                    color: Palette.grey500,
-                  ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: sending
+                      ? null
+                      : () => Navigator.pop(dialogContext),
+                  child: Text(tr(context, '닫기'),
+                      style: const TextStyle(fontFamily: 'NotoSansKR')),
                 ),
+                TextButton(
+                  onPressed: sending
+                      ? null
+                      : () async {
+                          Navigator.pop(dialogContext);
+                          await _delete(item);
+                        },
+                  child: Text(tr(context, '삭제'),
+                      style: TextStyle(
+                          fontFamily: 'NotoSansKR', color: Palette.danger)),
+                ),
+                if (canReply)
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Palette.secondaryDark,
+                      foregroundColor: Palette.white,
+                    ),
+                    onPressed: sending
+                        ? null
+                        : () async {
+                            setLocal(() => sending = true);
+                            final error =
+                                await NotificationService.sendDirectMessage(
+                              toUserId: item.senderId.trim(),
+                              body: replyCtrl.text,
+                            );
+                            if (!dialogContext.mounted) return;
+                            if (error != null) {
+                              setLocal(() => sending = false);
+                              ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                SnackBar(
+                                  content: Text(tr(dialogContext, error),
+                                      style: const TextStyle(
+                                          fontFamily: 'NotoSansKR')),
+                                  backgroundColor: Palette.danger,
+                                ),
+                              );
+                              return;
+                            }
+                            Navigator.pop(dialogContext);
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  tr(this.context, '답장을 보냈습니다.'),
+                                  style: const TextStyle(
+                                      fontFamily: 'NotoSansKR'),
+                                ),
+                                backgroundColor: Palette.success,
+                              ),
+                            );
+                          },
+                    child: sending
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Palette.white,
+                            ),
+                          )
+                        : Text(tr(context, '보내기'),
+                            style: const TextStyle(fontFamily: 'Jalnan')),
+                  ),
               ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(tr(context, '닫기'),
-                  style: const TextStyle(fontFamily: 'NotoSansKR')),
-            ),
-            TextButton(
-              onPressed: () async {
-                Navigator.pop(dialogContext);
-                await _delete(item);
-              },
-              child: Text(tr(context, '삭제'),
-                  style: TextStyle(
-                      fontFamily: 'NotoSansKR', color: Palette.danger)),
-            ),
-          ],
+            );
+          },
         );
       },
     );
+    replyCtrl.dispose();
   }
 
   Future<void> _openPanel() async {
@@ -158,7 +254,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton>
         return AnimatedBuilder(
           animation: SiteAlertCenter.instance,
           builder: (context, _) {
-            final items = SiteAlertCenter.instance.unread;
+            final items = SiteAlertCenter.instance.inbox;
             return Align(
               alignment: Alignment.topRight,
               child: Padding(
@@ -196,7 +292,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton>
                                   padding: const EdgeInsets.fromLTRB(
                                       16, 8, 16, 24),
                                   child: Text(
-                                    tr(context, "새 알림이 없습니다."),
+                                    tr(context, "알림이 없습니다."),
                                     style: TextStyle(
                                       fontFamily: "NotoSansKR",
                                       fontSize: 13,
@@ -233,6 +329,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton>
         : item.type == 'talk_message'
             ? Palette.talkCoral
             : Palette.danger;
+    final unread = !item.read;
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 10, 4, 10),
       child: Row(
@@ -243,7 +340,7 @@ class _NotificationBellButtonState extends State<NotificationBellButton>
             height: 8,
             margin: const EdgeInsets.only(top: 6, right: 8),
             decoration: BoxDecoration(
-              color: accent,
+              color: unread ? accent : Palette.grey300,
               shape: BoxShape.circle,
             ),
           ),
@@ -254,8 +351,12 @@ class _NotificationBellButtonState extends State<NotificationBellButton>
                 Text(item.title,
                     style: TextStyle(
                         fontFamily: "NotoSansKR",
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13)),
+                        fontWeight:
+                            unread ? FontWeight.w700 : FontWeight.w500,
+                        fontSize: 13,
+                        color: unread
+                            ? Palette.grey800
+                            : Palette.grey600)),
                 const SizedBox(height: 4),
                 Text(item.body,
                     maxLines: 3,
@@ -281,7 +382,9 @@ class _NotificationBellButtonState extends State<NotificationBellButton>
                         minimumSize: Size.zero,
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                      child: Text(tr(context, "자세히"),
+                      child: Text(
+                          tr(context,
+                              item.isDirectMessage ? '보기·답장' : '자세히'),
                           style: TextStyle(
                               fontFamily: "NotoSansKR",
                               color: Palette.secondaryDark)),
@@ -312,8 +415,12 @@ class _NotificationBellButtonState extends State<NotificationBellButton>
   String _timeLabel(DateTime at) {
     final diff = DateTime.now().difference(at);
     if (diff.inMinutes < 1) return tr(context, '방금');
-    if (diff.inMinutes < 60) return tf(context, '{p0}분 전', {'p0': diff.inMinutes});
-    if (diff.inHours < 24) return tf(context, '{p0}시간 전', {'p0': diff.inHours});
+    if (diff.inMinutes < 60) {
+      return tf(context, '{p0}분 전', {'p0': diff.inMinutes});
+    }
+    if (diff.inHours < 24) {
+      return tf(context, '{p0}시간 전', {'p0': diff.inHours});
+    }
     return '${at.month}/${at.day}';
   }
 
@@ -323,7 +430,9 @@ class _NotificationBellButtonState extends State<NotificationBellButton>
     final color = widget.light ? Palette.white : Palette.navy;
     final count = SiteAlertCenter.instance.unreadCount;
     return IconButton(
-      tooltip: count > 0 ? tf(context, '알림 {p0}건', {'p0': count}): tr(context, '알림'),
+      tooltip: count > 0
+          ? tf(context, '알림 {p0}건', {'p0': count})
+          : tr(context, '알림'),
       onPressed: _openPanel,
       icon: SizedBox(
         width: 28,

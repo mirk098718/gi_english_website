@@ -27,17 +27,21 @@ class SiteAlertCenter extends ChangeNotifier {
   List<AppNotification> _server = [];
   List<AppNotification> _local = [];
 
-  List<AppNotification> get unread {
+  /// 삭제하지 않은 알림 전체. 읽음 여부와 관계없이 종 목록에 남긴다.
+  List<AppNotification> get inbox {
     final seen = <String>{};
     final items = <AppNotification>[];
     for (final item in [..._local, ..._server]) {
-      if (item.read || seen.contains(item.id)) continue;
+      if (seen.contains(item.id)) continue;
       seen.add(item.id);
       items.add(item);
     }
     items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return items;
   }
+
+  List<AppNotification> get unread =>
+      inbox.where((item) => !item.read).toList(growable: false);
 
   int get unreadCount => unread.length;
   bool get hasUnread => unread.isNotEmpty;
@@ -201,6 +205,16 @@ class SiteAlertCenter extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 읽음만 표시한다. 목록에서는 지우지 않는다.
+  Future<void> markRead(AppNotification item) async {
+    if (item.read || item.id.startsWith('local_')) return;
+    await NotificationService.markRead(item.id);
+    _server = _server
+        .map((n) => n.id == item.id ? n.copyWith(read: true) : n)
+        .toList();
+    notifyListeners();
+  }
+
   /// 알림을 목록에서 없앤다. 서버 알림은 문서를 삭제한다.
   Future<void> dismiss(AppNotification item) async {
     if (item.id.startsWith('local_')) {
@@ -214,13 +228,15 @@ class SiteAlertCenter extends ChangeNotifier {
     } else {
       final ok = await NotificationService.delete(item.id);
       if (!ok) {
+        // 삭제 권한이 없으면 읽음만 남겨 빨간 점은 끄되, 목록에서는 빼지 않는다.
         await NotificationService.markRead(item.id);
         _server = _server
             .map((n) => n.id == item.id ? n.copyWith(read: true) : n)
             .toList();
-      } else {
-        _server = _server.where((n) => n.id != item.id).toList();
+        notifyListeners();
+        return;
       }
+      _server = _server.where((n) => n.id != item.id).toList();
     }
     _knownIds.remove(item.id);
     notifyListeners();

@@ -484,6 +484,8 @@ const Map<String, String> staffEnTranslations = {
   "강사를 비활성화했습니다.": "The teacher is deactivated.",
   "강사를 활성화했습니다.": "The teacher is activated.",
   "강사 배정": "Assign a teacher",
+  "강사 배정·교체": "Assign / change teacher",
+  "메인 관리자만 강사를 배정할 수 있습니다.": "Only the main admin can assign teachers.",
   "배정 없음": "No teacher",
   "이미 확정된 수업도 함께 옮기기": "Also move classes already confirmed",
   "끄면 회원, 수강, 대기 중인 예약만 옮깁니다. 확정된 수업은 지금 강사 일정에 남습니다.": "When this is off, only the student, enrollments, and waiting bookings move. Confirmed classes stay with the current teacher.",

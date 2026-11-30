@@ -237,6 +237,112 @@ class _AdminEnrollmentTabState extends State<AdminEnrollmentTab> {
     super.dispose();
   }
 
+  Future<void> _assignMemberTeacher(Map<String, dynamic> member) async {
+    if (!_isOwner) {
+      _toast(tr(context, '메인 관리자만 강사를 배정할 수 있습니다.'), error: true);
+      return;
+    }
+    final teachers = await AuthService.listTeachers();
+    if (!mounted) return;
+    String selectedTeacherId = member['teacherId']?.toString() ?? '';
+    final currentTeacherId = selectedTeacherId;
+    var moveConfirmed = false;
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(tr(context, '강사 배정'), style: TextStyle(fontFamily: 'Jalnan')),
+          content: SizedBox(
+            width: 400,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${AuthService.profileDisplayName(member)} (${member['email'] ?? ''})',
+                  style: TextStyle(fontFamily: 'NotoSansKR', fontSize: 13),
+                ),
+                SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue:
+                      selectedTeacherId.isEmpty ? '' : selectedTeacherId,
+                  decoration: InputDecoration(
+                    labelText: tr(context, '담당 강사'),
+                    border: OutlineInputBorder(),
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: '',
+                      child: Text(tr(context, '배정 없음'),
+                          style: TextStyle(fontFamily: 'NotoSansKR')),
+                    ),
+                    ...teachers
+                        .where((t) => t['isActive'] != false)
+                        .map((t) => DropdownMenuItem(
+                              value: t['uid']?.toString() ?? '',
+                              child: Text(
+                                '${t['name'] ?? ''} (${t['email'] ?? ''})',
+                                style: TextStyle(
+                                    fontFamily: 'NotoSansKR', fontSize: 13),
+                              ),
+                            )),
+                  ],
+                  onChanged: (v) =>
+                      setDialogState(() => selectedTeacherId = v ?? ''),
+                ),
+                if (selectedTeacherId != currentTeacherId) ...[
+                  SizedBox(height: 8),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: moveConfirmed,
+                    onChanged: (value) => setDialogState(
+                        () => moveConfirmed = value ?? false),
+                    title: Text(tr(context, '이미 확정된 수업도 함께 옮기기'),
+                        style: TextStyle(
+                            fontFamily: 'NotoSansKR', fontSize: 14)),
+                    subtitle: Text(
+                      tr(context, '끄면 회원, 수강, 대기 중인 예약만 옮깁니다. 확정된 수업은 지금 강사 일정에 남습니다.'),
+                      style: TextStyle(
+                          fontFamily: 'NotoSansKR', fontSize: 12),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(tr(context, '닫기')),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final error = await AuthService.assignMemberToTeacher(
+                  memberId: member['uid']?.toString() ?? '',
+                  teacherId: selectedTeacherId,
+                  moveConfirmed: moveConfirmed,
+                );
+                if (!mounted) return;
+                if (error != null) {
+                  _toast(error, error: true);
+                  return;
+                }
+                if (dialogContext.mounted) {
+                  Navigator.pop(dialogContext, true);
+                }
+              },
+              child: Text(tr(context, '저장')),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved == true) {
+      _toast(tr(context, '회원-강사 배정이 저장되었습니다.'));
+      await _refresh();
+    }
+  }
+
   Future<void> _assign() async {
     final email = emailController.text.trim();
     if (email.isEmpty || _selectedCourse == null) {
@@ -715,6 +821,13 @@ class _AdminEnrollmentTabState extends State<AdminEnrollmentTab> {
                     foregroundColor: Palette.white,
                   ),
                 ),
+                if (_isOwner)
+                  OutlinedButton.icon(
+                    onPressed: () => _assignMemberTeacher(member),
+                    icon: Icon(Icons.swap_horiz, size: 18),
+                    label: Text(tr(context, '강사 배정·교체'),
+                        style: TextStyle(fontFamily: "NotoSansKR")),
+                  ),
                 OutlinedButton.icon(
                   onPressed: () async {
                     await Navigator.push(
