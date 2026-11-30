@@ -204,6 +204,9 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
   bool _savingBands = false;
   String _zoneId = ScheduleZone.koreaId;
   bool _isOwner = false;
+  /// false면 주간 시간표. true일 때만 한달 달력을 보여 준다.
+  bool _monthCalendarView = false;
+  DateTime _monthCursor = DateTime(DateTime.now().year, DateTime.now().month);
 
   @override
   void initState() {
@@ -1274,13 +1277,21 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
             : const ClampingScrollPhysics(),
         padding: EdgeInsets.fromLTRB(8, 2, 8, 8),
         children: [
-          _weekBar(compact: true),
-          _monthSummary(compact: true),
-          SizedBox(height: 6),
-          _bandPicker(compact: true),
-          _zonePicker(compact: true),
-          SizedBox(height: 6),
-          _grid(),
+          _scheduleViewToggle(compact: true),
+          SizedBox(height: 4),
+          if (_monthCalendarView) ...[
+            _monthBar(compact: true),
+            SizedBox(height: 6),
+            _monthCalendarGrid(compact: true),
+          ] else ...[
+            _weekBar(compact: true),
+            _monthSummary(compact: true),
+            SizedBox(height: 6),
+            _bandPicker(compact: true),
+            _zonePicker(compact: true),
+            SizedBox(height: 6),
+            _grid(),
+          ],
         ],
       );
     }
@@ -1334,14 +1345,28 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
           ..._staffAlerts(),
         if (widget.schoolOverview) _overviewWeekSummary() else _monthSummary(),
         SizedBox(height: 12),
-        _weekBar(),
+        _scheduleViewToggle(),
         SizedBox(height: 8),
-        _legendRow(),
-        SizedBox(height: 16),
-        _bandPicker(),
-        _zonePicker(),
-        SizedBox(height: 12),
-        _grid(),
+        if (_monthCalendarView) ...[
+          _monthBar(),
+          SizedBox(height: 8),
+          Text(
+            tr(context, '예약·닫힌 날만 간단히 보여 줍니다. 칸을 누르면 그 주 시간표로 이동합니다.'),
+            style: TextStyle(
+                fontFamily: "NotoSansKR", fontSize: 12, color: Palette.grey600),
+          ),
+          SizedBox(height: 10),
+          _monthCalendarGrid(),
+        ] else ...[
+          _weekBar(),
+          SizedBox(height: 8),
+          _legendRow(),
+          SizedBox(height: 16),
+          _bandPicker(),
+          _zonePicker(),
+          SizedBox(height: 12),
+          _grid(),
+        ],
         if (!widget.schoolOverview) ...[
         SizedBox(height: 28),
         Text(tr(context, '수업 예약'),
@@ -1439,7 +1464,348 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
     if (picked == null || !mounted) return;
     setState(() {
       _weekStart = EnrollmentService.weekStart(picked);
+      _monthCursor = DateTime(picked.year, picked.month);
     });
+  }
+
+  void _setMonthCalendarView(bool enabled) {
+    setState(() {
+      _monthCalendarView = enabled;
+      if (enabled) {
+        _monthCursor = DateTime(_weekStart.year, _weekStart.month);
+      } else {
+        _weekStart = EnrollmentService.weekStart(
+          DateTime(_monthCursor.year, _monthCursor.month, 1),
+        );
+      }
+    });
+  }
+
+  void _shiftMonth(int months) {
+    setState(() {
+      _monthCursor = DateTime(_monthCursor.year, _monthCursor.month + months);
+    });
+  }
+
+  void _goToThisMonth() {
+    final now = DateTime.now();
+    setState(() {
+      _monthCursor = DateTime(now.year, now.month);
+    });
+  }
+
+  Future<void> _pickMonth() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime(_monthCursor.year, _monthCursor.month, 1),
+      firstDate: DateTime(2020, 1, 1),
+      lastDate: DateTime(2035, 12, 31),
+      helpText: tr(context, '볼 달을 고르세요'),
+      cancelText: tr(context, '취소'),
+      confirmText: tr(context, '이동'),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _monthCursor = DateTime(picked.year, picked.month);
+    });
+  }
+
+  List<WeekBooking> _bookingsOnDay(DateTime day) {
+    final date = EnrollmentService.dateOnly(day);
+    final list = <WeekBooking>[];
+    for (final booking in _bookings) {
+      if (!_belongsOnMyCalendar(booking)) continue;
+      if (booking.isCancelled || booking.status == 'rejected') continue;
+      if (EnrollmentService.dateOnly(booking.date) != date) continue;
+      list.add(booking);
+    }
+    list.sort((a, b) => a.time.compareTo(b.time));
+    return list;
+  }
+
+  bool _dayHasClosed(DateTime day) {
+    for (final time in EnrollmentService.bookingTimeSlots) {
+      if (_availability.isClosed(day, time) &&
+          !_availability.isOccupied(day, time) &&
+          _bookingAt(day, time) == null) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Widget _scheduleViewToggle({bool compact = false}) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          ChoiceChip(
+            label: Text(
+              tr(context, '주간'),
+              style: TextStyle(
+                fontFamily: 'NotoSansKR',
+                fontSize: compact ? 12 : 13,
+              ),
+            ),
+            selected: !_monthCalendarView,
+            onSelected: (selected) {
+              if (selected) _setMonthCalendarView(false);
+            },
+          ),
+          ChoiceChip(
+            label: Text(
+              tr(context, '한달 보기'),
+              style: TextStyle(
+                fontFamily: 'NotoSansKR',
+                fontSize: compact ? 12 : 13,
+              ),
+            ),
+            selected: _monthCalendarView,
+            onSelected: (selected) {
+              if (selected) _setMonthCalendarView(true);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _monthBar({bool compact = false}) {
+    final density = compact ? VisualDensity.compact : null;
+    final now = DateTime.now();
+    final isThisMonth =
+        _monthCursor.year == now.year && _monthCursor.month == now.month;
+    final label = tf(context, '{p0}년 {p1}월', {
+      'p0': _monthCursor.year,
+      'p1': _monthCursor.month,
+    });
+    return Row(
+      children: [
+        IconButton(
+          tooltip: tr(context, '이전 달'),
+          visualDensity: density,
+          onPressed: () => _shiftMonth(-1),
+          icon: Icon(Icons.chevron_left),
+        ),
+        Expanded(
+          child: InkWell(
+            onTap: _pickMonth,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: compact ? 4 : 6),
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'NotoSansKR',
+                  fontSize: compact ? 13 : 15,
+                  fontWeight: FontWeight.w800,
+                  color: Palette.darkTeal,
+                ),
+              ),
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: tr(context, '다음 달'),
+          visualDensity: density,
+          onPressed: () => _shiftMonth(1),
+          icon: Icon(Icons.chevron_right),
+        ),
+        if (!isThisMonth)
+          TextButton(
+            onPressed: _goToThisMonth,
+            child: Text(
+              tr(context, '이번 달로'),
+              style: TextStyle(fontFamily: 'NotoSansKR', fontSize: 12),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _monthCalendarGrid({bool compact = false}) {
+    if (_loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final first = DateTime(_monthCursor.year, _monthCursor.month, 1);
+    final daysInMonth =
+        DateTime(_monthCursor.year, _monthCursor.month + 1, 0).day;
+    final leading = first.weekday - 1; // Mon=0
+    final totalCells = leading + daysInMonth;
+    final rows = ((totalCells + 6) / 7).floor();
+    const names = ['월', '화', '수', '목', '금', '토', '일'];
+    final cellMinH = compact ? 54.0 : 72.0;
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            for (final name in names)
+              Expanded(
+                child: Text(
+                  tr(context, name),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontFamily: 'NotoSansKR',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Palette.grey600,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        SizedBox(height: 6),
+        for (var row = 0; row < rows; row++)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var col = 0; col < 7; col++)
+                Expanded(
+                  child: _monthDayCell(
+                    index: row * 7 + col,
+                    leading: leading,
+                    daysInMonth: daysInMonth,
+                    minHeight: cellMinH,
+                    compact: compact,
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _monthDayCell({
+    required int index,
+    required int leading,
+    required int daysInMonth,
+    required double minHeight,
+    required bool compact,
+  }) {
+    final dayNum = index - leading + 1;
+    if (dayNum < 1 || dayNum > daysInMonth) {
+      return SizedBox(height: minHeight);
+    }
+    final day = DateTime(_monthCursor.year, _monthCursor.month, dayNum);
+    final today = EnrollmentService.dateOnly(DateTime.now());
+    final date = EnrollmentService.dateOnly(day);
+    final bookings = _bookingsOnDay(day);
+    final closed = !widget.schoolOverview && _dayHasClosed(day);
+    final inBand = !_bands.active || _bands.days.contains(day.weekday);
+    final isToday = date == today;
+
+    Color border = Palette.grey200;
+    Color fill = Palette.white;
+    if (!inBand && bookings.isEmpty && !closed) {
+      fill = Palette.grey100;
+    }
+    if (closed && bookings.isEmpty) {
+      fill = Palette.grey200;
+      border = Palette.grey400;
+    }
+    if (bookings.isNotEmpty) {
+      fill = Palette.primary.withValues(alpha: 0.08);
+      border = Palette.primary.withValues(alpha: 0.45);
+    }
+    if (isToday) {
+      border = Palette.darkTeal;
+    }
+
+    return Padding(
+      padding: const EdgeInsets.all(2),
+      child: Material(
+        color: fill,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(6),
+          side: BorderSide(color: border, width: isToday ? 1.4 : 1),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: () {
+            setState(() {
+              _weekStart = EnrollmentService.weekStart(day);
+              _monthCalendarView = false;
+            });
+          },
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: minHeight),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                  compact ? 4 : 6, 4, compact ? 4 : 6, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$dayNum',
+                    style: TextStyle(
+                      fontFamily: 'NotoSansKR',
+                      fontSize: compact ? 11 : 12,
+                      fontWeight: FontWeight.w800,
+                      color: isToday ? Palette.darkTeal : Palette.grey800,
+                    ),
+                  ),
+                  if (bookings.isEmpty && closed)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        tr(context, '닫힘'),
+                        style: TextStyle(
+                          fontFamily: 'NotoSansKR',
+                          fontSize: 9,
+                          color: Palette.grey600,
+                        ),
+                      ),
+                    ),
+                  for (final booking in bookings.take(compact ? 2 : 3))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        _monthBookingLabel(booking),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'NotoSansKR',
+                          fontSize: compact ? 9 : 10,
+                          fontWeight: FontWeight.w600,
+                          color: booking.isPending
+                              ? Palette.warning
+                              : Palette.primaryDark,
+                        ),
+                      ),
+                    ),
+                  if (bookings.length > (compact ? 2 : 3))
+                    Text(
+                      '+${bookings.length - (compact ? 2 : 3)}',
+                      style: TextStyle(
+                        fontFamily: 'NotoSansKR',
+                        fontSize: 9,
+                        color: Palette.grey600,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _monthBookingLabel(WeekBooking booking) {
+    final time = EnrollmentService.formatBookingTime(booking.time);
+    final raw = booking.memberName.trim().isNotEmpty
+        ? booking.memberName.trim()
+        : (booking.isPending ? tr(context, '대기') : tr(context, '확정'));
+    final name = raw.length > 4 ? raw.substring(0, 4) : raw;
+    return '$time $name';
   }
 
   Widget _weekBar({bool compact = false}) {

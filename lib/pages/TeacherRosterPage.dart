@@ -254,6 +254,14 @@ class _TeacherRosterViewState extends State<TeacherRosterView> {
     return _bookings.where((b) => b.userId == memberId).toList();
   }
 
+  /// 시간 변경·재설정으로 취소된 건은 빼고, 실제 수업 건수만 센다.
+  bool _countsAsLesson(WeekBooking booking) {
+    return !booking.isCancelled && booking.status != 'rejected';
+  }
+
+  int get _activeLessonCount =>
+      _bookings.where(_countsAsLesson).length;
+
   OnlineSession? _sessionFor(WeekBooking booking) {
     final expected = booking.sessionId.trim().isNotEmpty
         ? booking.sessionId.trim()
@@ -575,7 +583,7 @@ class _TeacherRosterViewState extends State<TeacherRosterView> {
               {
                 'p0': _members.length,
                 'p1': _guestMembers.length,
-                'p2': _bookings.length,
+                'p2': _activeLessonCount,
                 'p3': _monthAverageLabel(),
               },
             ),
@@ -871,6 +879,7 @@ class _TeacherRosterViewState extends State<TeacherRosterView> {
         if (byWeek != 0) return byWeek;
         return a.date.compareTo(b.date);
       });
+    final activeLessonCount = lessons.where(_countsAsLesson).length;
     final note = (_studentNotes[memberId] ?? '').trim();
     final kind = _programKindFor(memberId, lessons);
     final isJunior = kind == 'junior';
@@ -977,7 +986,7 @@ class _TeacherRosterViewState extends State<TeacherRosterView> {
                 [
                   if (guest && assignedTeacherName.isNotEmpty)
                     tf(context, '담당 {p0}', {'p0': assignedTeacherName}),
-                  tf(context, '화상수업 {p0}건', {'p0': lessons.length}),
+                  tf(context, '화상수업 {p0}건', {'p0': activeLessonCount}),
                   if (note.isNotEmpty) note,
                 ].join(' · '),
                 maxLines: 2,
