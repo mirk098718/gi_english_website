@@ -924,6 +924,7 @@ const Map<String, String> enTranslations = {
   "이 날부터 매주 수업이 들어갑니다. 오늘보다 뒤로 미룰 수 있습니다.": "Weekly classes begin on this day. You can move the start later than today.",
   "시작일은 오늘 이후로 정해 주세요.": "Choose a start date of today or later.",
   "선택할 선생님이 없습니다.": "No teacher to choose.",
+  "담당 강사 계정을 스케줄용으로 찾지 못해 다른 선생님을 골랐습니다. 확인해 주세요.": "Could not match the assigned teacher for the schedule, so another teacher was selected. Please check.",
   "선생님": "Teacher",
   "요일을 {p0}개 고르세요.": "Choose {p0} weekdays.",
   "이 시간으로 넣기": "Use this time",

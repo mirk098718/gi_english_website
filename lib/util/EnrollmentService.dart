@@ -3471,14 +3471,24 @@ class EnrollmentService {
     if (!TeacherClassBands.timeSlots.contains(slots.first.time)) {
       return '선택할 수 없는 시간입니다.';
     }
-    final teacherUid = await TeacherScheduleService.resolveTeacherUid(
-      nativeTeacherUid: teacher.accountUid,
-      nativeTeacherId: teacher.id,
-    );
+    var teacherUid = teacher.accountUid.trim();
+    if (teacherUid.isEmpty) {
+      teacherUid = await TeacherScheduleService.resolveTeacherUid(
+        nativeTeacherUid: teacher.accountUid,
+        nativeTeacherId: teacher.id,
+      );
+    }
+    if (teacherUid.isEmpty &&
+        teacher.id == OnlineNativeTeacher.ownerProfileId) {
+      teacherUid = await AuthService.resolveOwnerUid();
+    }
     if (teacherUid.isEmpty) return '선택한 강사 계정으로 예약할 수 없습니다.';
 
     await sweepExpiredFixedHolds(teacherUid);
 
+    // 이미 넣어 둔 고정 시간이 있으면(다른 강사 캘린더에 잘못 들어간 경우 포함)
+    // 관리자가 다시 정할 때 지우고 새 강사·시간으로 넣는다.
+    final replaceIds = <String>{};
     try {
       final existing = await _firestore
           .collection('week_bookings')
@@ -3486,9 +3496,37 @@ class EnrollmentService {
           .where('courseId', isEqualTo: courseId)
           .get();
       for (final doc in existing.docs) {
-        final status = doc.data()['status']?.toString() ?? '';
-        if (status == 'pending' || status == 'confirmed') {
-          return '이미 수업 시간이 있습니다.';
+        final data = doc.data();
+        final status = data['status']?.toString() ?? '';
+        if (status != 'pending' && status != 'confirmed') continue;
+        replaceIds.add(doc.id);
+        final oldTeacher = (data['teacherId']?.toString().trim().isNotEmpty ==
+                true)
+            ? data['teacherId'].toString()
+            : (data['nativeTeacherUid']?.toString() ?? '');
+        final oldTime = data['time']?.toString() ?? '';
+        DateTime? oldDay;
+        final oldDateRaw = data['date'];
+        if (oldDateRaw is Timestamp) oldDay = dateOnly(oldDateRaw.toDate());
+        await doc.reference.set({
+          'status': 'cancelled',
+          'cancelledAt': FieldValue.serverTimestamp(),
+          'cancelledBy': 'admin',
+          'cancelReason': '관리자 고정 시간 재설정',
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+        if (oldTeacher.isNotEmpty && oldDay != null && oldTime.isNotEmpty) {
+          try {
+            final occ = await TeacherScheduleService.occupiedRef(
+                    oldTeacher, oldDay, oldTime)
+                .get();
+            if (occ.exists &&
+                (occ.data()?['bookingId']?.toString() ?? '') == doc.id) {
+              await occ.reference.delete();
+            }
+          } catch (e) {
+            print('기존 고정 점유 해제 오류: $e');
+          }
         }
       }
     } catch (e) {
@@ -3514,7 +3552,16 @@ class EnrollmentService {
     }
     for (final lesson in lessons) {
       if (availability.isOccupied(lesson.date, lesson.time)) {
-        return '${formatBookingDate(lesson.date)} ${formatBookingTime(lesson.time)}은 이미 예약되어 있습니다.';
+        // 방금 해제한 칸이 캐시에 남아 있을 수 있어, 점유 문서를 다시 본다.
+        final occ = await TeacherScheduleService.occupiedRef(
+                teacherUid, lesson.date, lesson.time)
+            .get();
+        if (occ.exists) {
+          final bookingId = occ.data()?['bookingId']?.toString() ?? '';
+          if (!replaceIds.contains(bookingId)) {
+            return '${formatBookingDate(lesson.date)} ${formatBookingTime(lesson.time)}은 이미 예약되어 있습니다.';
+          }
+        }
       }
     }
 

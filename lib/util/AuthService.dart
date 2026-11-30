@@ -1684,7 +1684,12 @@ class AuthService {
       return cached.accountUid;
     }
     final map = await nativeTeacherAccountMap();
-    return map[profileId] ?? '';
+    final mapped = map[profileId] ?? '';
+    if (mapped.isNotEmpty) return mapped;
+    if (profileId == OnlineNativeTeacher.ownerProfileId) {
+      return resolveOwnerUid();
+    }
+    return '';
   }
 
   /// 수강생 화면에 배정 강사 사진/이름이 비지 않도록 공개 프로필을 캐시에 넣는다.

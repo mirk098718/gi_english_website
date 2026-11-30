@@ -9,6 +9,9 @@ import 'package:gi_english_website/util/FixedWeeklySchedule.dart';
 import 'package:gi_english_website/util/Palette.dart';
 
 /// 메인 관리자가 주니어·재원생 화상의 매주 요일과 시간을 정하는 창.
+///
+/// 강사 목록은 admins uid 기준으로 맞춘다. 스케줄 캘린더도 같은 uid로
+/// 예약을 걸러 보기 때문에, native 프로필 id만 맞추면 칸에 안 뜬다.
 class AdminFixedScheduleDialog extends StatefulWidget {
   final String userId;
   final String email;
@@ -81,21 +84,71 @@ class _AdminFixedScheduleDialogState extends State<AdminFixedScheduleDialog> {
   }
 
   Future<void> _load() async {
-    final teachers = await AuthService.activeNativeTeachers();
+    final staff = await AuthService.listTeachers();
+    final natives = await AuthService.activeNativeTeachers();
+    final ownerUid = await AuthService.resolveOwnerUid();
     if (!mounted) return;
+
+    final byUid = <String, OnlineNativeTeacher>{};
+    for (final native in natives) {
+      var uid = native.accountUid.trim();
+      if (uid.isEmpty && native.id == OnlineNativeTeacher.ownerProfileId) {
+        uid = ownerUid;
+      }
+      if (uid.isEmpty) continue;
+      byUid[uid] = native.copyWith(accountUid: uid);
+    }
+
+    final teachers = <OnlineNativeTeacher>[];
+    for (final row in staff) {
+      if (row['isActive'] == false) continue;
+      final uid = row['uid']?.toString().trim() ?? '';
+      if (uid.isEmpty) continue;
+      final name = (row['name']?.toString() ?? '').trim();
+      final email = (row['email']?.toString() ?? '').trim();
+      final isOwner = AuthService.docIsOwner(row);
+      final existing = byUid[uid];
+      if (existing != null) {
+        teachers.add(existing.copyWith(
+          accountUid: uid,
+          name: name.isNotEmpty ? name : existing.name,
+        ));
+        continue;
+      }
+      teachers.add(OnlineNativeTeacher(
+        id: isOwner
+            ? OnlineNativeTeacher.ownerProfileId
+            : 'native_$uid',
+        name: name.isNotEmpty ? name : (email.isNotEmpty ? email : uid),
+        nationality: '',
+        intro: '',
+        imageAsset: OnlineNativeTeacher.fallbackAsset,
+        accountUid: uid,
+      ));
+    }
+
     OnlineNativeTeacher? selected;
-    for (final teacher in teachers) {
-      if (teacher.accountUid == widget.preferredTeacherUid &&
-          widget.preferredTeacherUid.isNotEmpty) {
-        selected = teacher;
-        break;
+    final preferred = widget.preferredTeacherUid.trim();
+    if (preferred.isNotEmpty) {
+      for (final teacher in teachers) {
+        if (teacher.accountUid == preferred) {
+          selected = teacher;
+          break;
+        }
       }
     }
     selected ??= teachers.isEmpty ? null : teachers.first;
+
     setState(() {
       _teachers = teachers;
       _teacher = selected;
       _loading = false;
+      if (teachers.isEmpty) {
+        _error = '선택할 선생님이 없습니다.';
+      } else if (preferred.isNotEmpty &&
+          (selected == null || selected.accountUid != preferred)) {
+        _error = '담당 강사 계정을 스케줄용으로 찾지 못해 다른 선생님을 골랐습니다. 확인해 주세요.';
+      }
     });
   }
 
@@ -140,6 +193,12 @@ class _AdminFixedScheduleDialogState extends State<AdminFixedScheduleDialog> {
     final teacher = _teacher;
     final shape = _shape;
     if (teacher == null || shape == null) return;
+    if (teacher.accountUid.trim().isEmpty) {
+      setState(() {
+        _error = '선택한 강사 계정으로 예약할 수 없습니다.';
+      });
+      return;
+    }
     if (_days.length != shape.slotsPerWeek || _time == null) {
       setState(() {
         _error = '요일을 ${shape.slotsPerWeek}개 고르고, 같은 시간을 정해 주세요.';
@@ -224,7 +283,7 @@ class _AdminFixedScheduleDialogState extends State<AdminFixedScheduleDialog> {
                       )
                     else
                       DropdownButtonFormField<OnlineNativeTeacher>(
-                        key: ValueKey('fixed-teacher-${_teacher?.id ?? ''}'),
+                        key: ValueKey('fixed-teacher-${_teacher?.accountUid ?? ''}'),
                         initialValue: _teacher,
                         decoration: InputDecoration(
                           labelText: tr(context, '선생님'),
@@ -244,7 +303,10 @@ class _AdminFixedScheduleDialogState extends State<AdminFixedScheduleDialog> {
                         ],
                         onChanged: _saving
                             ? null
-                            : (value) => setState(() => _teacher = value),
+                            : (value) => setState(() {
+                                  _teacher = value;
+                                  _error = null;
+                                }),
                       ),
                     const SizedBox(height: 14),
                     Text(
