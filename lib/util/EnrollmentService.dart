@@ -2853,6 +2853,8 @@ class EnrollmentService {
   /// 별점 필수 과정(주니어·재원생): 수강생 별점이 있으면 완료.
   /// (강사가 수업일 전에 종료해도 별점만 끝나면 수강완료로 본다.)
   /// 강사 피드백은 선택. 그 외 과정은 세션 종료 또는 수업 시각 경과.
+  /// 취소·거절은 게이트용으로 닫힌 것으로 보되, 완료 목록에는
+  /// [bookingIsLessonComplete]를 쓴다.
   static bool bookingIsClosed(
     WeekBooking booking, {
     OnlineSession? session,
@@ -2865,6 +2867,28 @@ class EnrollmentService {
     if (requiresStudentRating(booking.courseId)) {
       // 별점이 끝이면 완료. 미래 회차를 미리 종료한 뒤에도 수강완료칸으로 간다.
       return rated;
+    }
+    if (endedBySession) return true;
+    return bookingHasEnded(booking, now: now);
+  }
+
+  /// 완료된 수업 목록용. 취소·거절은 완료가 아니다.
+  /// 화상 종료 + 강사 피드백 + (별점 필수 과정은) 수강생 별점까지 있어야 한다.
+  /// 별점은 종료 뒤에만 열리므로, 세션 문서가 없어도 별점이 있으면 종료로 본다.
+  static bool bookingIsLessonComplete(
+    WeekBooking booking, {
+    OnlineSession? session,
+    bool rated = false,
+    bool feedbackWritten = false,
+    DateTime? now,
+  }) {
+    if (booking.status == 'rejected' || booking.isCancelled) return false;
+    if (!booking.isConfirmed) return false;
+    if (!feedbackWritten) return false;
+    final endedBySession = sessionHasEnded(session);
+    if (requiresStudentRating(booking.courseId)) {
+      if (!rated) return false;
+      return endedBySession || rated;
     }
     if (endedBySession) return true;
     return bookingHasEnded(booking, now: now);
@@ -5026,11 +5050,17 @@ class TeacherBookingBoard {
   static TeacherBookingBoard from(
     List<WeekBooking> bookings, {
     DateTime? now,
+    bool Function(WeekBooking booking)? isCompleted,
   }) {
     final finished = <WeekBooking>[];
     final open = <WeekBooking>[];
     for (final booking in bookings) {
-      if (EnrollmentService.bookingHasEnded(booking, now: now)) {
+      // 취소·거절은 완료로 세지 않고 목록에서도 뺀다.
+      if (booking.isCancelled || booking.status == 'rejected') continue;
+      final done = isCompleted != null
+          ? isCompleted(booking)
+          : EnrollmentService.bookingHasEnded(booking, now: now);
+      if (done) {
         finished.add(booking);
       } else {
         open.add(booking);
@@ -5058,12 +5088,20 @@ class TeacherBookingBoard {
       final fixed = booking.fixedSchedule || booking.isJunior;
       final key = '${booking.userId}|${booking.courseId}';
       final next = nextByStudent[key];
+      // 종료·피드백·별점이 안 끝난 지난 회차는 상단에 남겨 이어서 처리한다.
+      final awaitingClose =
+          EnrollmentService.bookingHasEnded(booking, now: now);
       // 고정·주니어는 진행/다음 1건만 상단에 두고, 나머지는 완료·이후로 묶는다.
       if (fixed) {
-        if (next != null && next.id == booking.id) upcoming.add(booking);
+        if (awaitingClose ||
+            (next != null && next.id == booking.id)) {
+          upcoming.add(booking);
+        }
         continue;
       }
-      if (next != null && next.id == booking.id) upcoming.add(booking);
+      if (awaitingClose || (next != null && next.id == booking.id)) {
+        upcoming.add(booking);
+      }
     }
     upcoming.sort(EnrollmentService.compareBookingStart);
     return TeacherBookingBoard(upcoming: upcoming, finished: finished);

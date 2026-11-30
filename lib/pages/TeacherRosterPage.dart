@@ -1070,17 +1070,13 @@ class _TeacherRosterViewState extends State<TeacherRosterView> {
 
   bool _bookingCompleted(WeekBooking booking) {
     final rating = LessonRatingService.forBooking(_ratings, booking.id);
-    if (EnrollmentService.bookingIsClosed(
+    final feedback = LessonFeedbackService.forBooking(_feedbacks, booking.id);
+    return EnrollmentService.bookingIsLessonComplete(
       booking,
       session: _sessionFor(booking),
       rated: rating?.isRated == true,
-    )) {
-      return true;
-    }
-    final enrollment = _enrollmentFor(booking);
-    return enrollment != null &&
-        booking.weekNumber > 0 &&
-        enrollment.completedSessions >= booking.weekNumber;
+      feedbackWritten: feedback?.hasContent == true,
+    );
   }
 
   /// 상단에는 이번/다음 수업 1개만, 이후·수강완료는 접어 둔다.

@@ -364,4 +364,114 @@ void main() {
     expect(board.upcoming.map((item) => item.id), ['soon', 'wait']);
     expect(board.finished.map((item) => item.id), ['past']);
   });
+
+  test('취소·거절 수업은 완료 목록에 넣지 않는다', () {
+    final now = DateTime(2026, 11, 22, 12);
+    final board = TeacherBookingBoard.from([
+      _booking(
+        id: 'cancel',
+        weekNumber: 1,
+        date: DateTime(2026, 11, 17),
+        time: '14:00',
+        status: 'cancelled',
+      ),
+      _booking(
+        id: 'reject',
+        weekNumber: 2,
+        date: DateTime(2026, 11, 18),
+        time: '14:00',
+        status: 'rejected',
+      ),
+      _booking(
+        id: 'done',
+        weekNumber: 3,
+        date: DateTime(2026, 11, 20),
+        time: '14:00',
+      ),
+      _booking(
+        id: 'next',
+        weekNumber: 4,
+        date: DateTime(2026, 11, 24),
+        time: '14:00',
+      ),
+    ], now: now);
+
+    expect(board.finished.map((item) => item.id), ['done']);
+    expect(board.upcoming.map((item) => item.id), ['next']);
+  });
+
+  test('완료 판별자를 주면 피드백·별점이 끝난 수업만 완료로 모은다', () {
+    final now = DateTime(2026, 11, 22, 12);
+    final completeIds = {'rated'};
+    final board = TeacherBookingBoard.from([
+      _booking(
+        id: 'rated',
+        courseId: 'junior_twice_month',
+        weekNumber: 1,
+        date: DateTime(2026, 11, 17),
+        time: '14:00',
+        fixedSchedule: true,
+      ),
+      _booking(
+        id: 'waiting',
+        courseId: 'junior_twice_month',
+        weekNumber: 2,
+        date: DateTime(2026, 11, 20),
+        time: '14:00',
+        fixedSchedule: true,
+      ),
+      _booking(
+        id: 'next',
+        courseId: 'junior_twice_month',
+        weekNumber: 3,
+        date: DateTime(2026, 11, 24),
+        time: '14:00',
+        fixedSchedule: true,
+      ),
+    ], now: now, isCompleted: (booking) => completeIds.contains(booking.id));
+
+    expect(board.finished.map((item) => item.id), ['rated']);
+    // 아직 안 끝난 지난 회차만 상단. 그다음 회차는 그 회차가 끝난 뒤에 열린다.
+    expect(board.upcoming.map((item) => item.id), ['waiting']);
+  });
+
+  test('수강완료는 피드백과 별점이 모두 있어야 한다', () {
+    final booking = _booking(
+      courseId: 'junior_twice_month',
+      date: DateTime(2026, 11, 17),
+      time: '14:00',
+    );
+    expect(
+      EnrollmentService.bookingIsLessonComplete(
+        booking,
+        rated: true,
+        feedbackWritten: false,
+      ),
+      isFalse,
+    );
+    expect(
+      EnrollmentService.bookingIsLessonComplete(
+        booking,
+        rated: false,
+        feedbackWritten: true,
+      ),
+      isFalse,
+    );
+    expect(
+      EnrollmentService.bookingIsLessonComplete(
+        booking,
+        rated: true,
+        feedbackWritten: true,
+      ),
+      isTrue,
+    );
+    expect(
+      EnrollmentService.bookingIsLessonComplete(
+        _booking(status: 'cancelled'),
+        rated: true,
+        feedbackWritten: true,
+      ),
+      isFalse,
+    );
+  });
 }

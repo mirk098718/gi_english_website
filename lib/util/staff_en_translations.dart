@@ -90,6 +90,7 @@ const Map<String, String> staffEnTranslations = {
   "화상수업 정보를 찾을 수 없습니다.": "The video class could not be found.",
   "{p0} 화상수업을 엽니다.": "Opening the video class for {p0}.",
   "취소된 수업": "Cancelled class",
+  "지난 수업": "Past class",
   "완료된 수업": "Finished class",
   "피드백": "Feedback",
   "강사": "Teacher",

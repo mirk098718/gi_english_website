@@ -184,6 +184,8 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
   TeacherAvailability _availability = TeacherAvailability(teacherUid: '');
   List<WeekBooking> _bookings = [];
   List<LessonRating> _ratings = [];
+  List<LessonFeedback> _feedbacks = [];
+  List<OnlineSession> _sessions = [];
   List<TeacherSettlement> _settlements = [];
   List<EnrollmentRecord> _enrollments = [];
   List<LessonMaterial> _materials = [];
@@ -231,14 +233,22 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
             : await EnrollmentService.staffWeekBookings(
                 mineOnly: !widget.showAllBookings,
               );
+    final bookingIds = bookings.map((b) => b.id);
     final ratings = uid.isEmpty
         ? <LessonRating>[]
         : LessonRatingService.mergeById([
             ...await LessonRatingService.listForTeacher(uid),
-            ...await LessonRatingService.listForBookingIds(
-              bookings.map((b) => b.id),
-            ),
+            ...await LessonRatingService.listForBookingIds(bookingIds),
           ]);
+    final feedbacks = uid.isEmpty
+        ? <LessonFeedback>[]
+        : LessonFeedbackService.mergeById([
+            ...await LessonFeedbackService.listForTeacher(uid),
+            ...await LessonFeedbackService.listForBookingIds(bookingIds),
+          ]);
+    final sessions = uid.isEmpty
+        ? <OnlineSession>[]
+        : await EnrollmentService.sessionsForTeacher(uid);
     final settlements = uid.isEmpty || widget.schoolOverview
         ? <TeacherSettlement>[]
         : await AuthService.listLessonSettlementsFor(uid);
@@ -258,6 +268,8 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
         _bands = availability.classBands;
         _bookings = bookings;
         _ratings = ratings;
+        _feedbacks = feedbacks;
+        _sessions = sessions;
         _settlements = settlements;
         _enrollments = [];
         _materials = [];
@@ -290,6 +302,8 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
       _bands = availability.classBands;
       _bookings = bookings;
       _ratings = ratings;
+      _feedbacks = feedbacks;
+      _sessions = sessions;
       _settlements = settlements;
       _enrollments = enrollments;
       _materials = materials;
@@ -627,8 +641,32 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
     return DateTime.now().isAfter(at.add(Duration(minutes: length)));
   }
 
+  OnlineSession? _sessionFor(WeekBooking booking) {
+    final expected = booking.sessionId.trim().isNotEmpty
+        ? booking.sessionId.trim()
+        : EnrollmentService.sessionDocIdForBooking(booking.id);
+    for (final session in _sessions) {
+      if (session.id == expected || session.bookingId == booking.id) {
+        return session;
+      }
+    }
+    return null;
+  }
+
+  bool _isLessonComplete(WeekBooking booking) {
+    final rating = LessonRatingService.forBooking(_ratings, booking.id);
+    final feedback = LessonFeedbackService.forBooking(_feedbacks, booking.id);
+    return EnrollmentService.bookingIsLessonComplete(
+      booking,
+      session: _sessionFor(booking),
+      rated: rating?.isRated == true,
+      feedbackWritten: feedback?.hasContent == true,
+    );
+  }
+
+  /// 지난 시각 수업(피드백·별점 이어쓰기용). 취소는 완료로 보지 않는다.
   bool _isBookingSettled(WeekBooking booking) {
-    if (booking.status == 'rejected') return true;
+    if (booking.isCancelled || booking.status == 'rejected') return false;
     return booking.isConfirmed &&
         _isSlotPast(booking.date, booking.time, minutes: booking.lessonMinutes);
   }
@@ -706,11 +744,17 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
   }
 
   Future<void> _openPastBookingActions(WeekBooking booking) async {
-    final cancelled = booking.status == 'rejected';
+    final cancelled =
+        booking.isCancelled || booking.status == 'rejected';
     final action = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(cancelled ? tr(context, '취소된 수업'): tr(context, '완료된 수업'),
+        title: Text(
+            cancelled
+                ? tr(context, '취소된 수업')
+                : (_isLessonComplete(booking)
+                    ? tr(context, '완료된 수업')
+                    : tr(context, '지난 수업')),
             style: TextStyle(fontFamily: "Jalnan")),
         content: Text(
           [
@@ -1255,8 +1299,13 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
   }
 
   String _historyLabel(WeekBooking booking) {
-    final cancelled = booking.status == 'rejected';
-    final status = cancelled ? tr(context, '취소'): tr(context, '완료');
+    final cancelled =
+        booking.isCancelled || booking.status == 'rejected';
+    final status = cancelled
+        ? tr(context, '취소')
+        : (_isLessonComplete(booking)
+            ? tr(context, '완료')
+            : tr(context, '진행'));
     final raw = booking.memberName.trim().isNotEmpty
         ? booking.memberName.trim()
         : booking.email.trim();
@@ -2519,7 +2568,10 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
     await _refresh();
   }
 
-  TeacherBookingBoard get _board => TeacherBookingBoard.from(_bookings);
+  TeacherBookingBoard get _board => TeacherBookingBoard.from(
+        _bookings,
+        isCompleted: _isLessonComplete,
+      );
 
   Widget _bookingList() {
     if (_loading) return SizedBox.shrink();
@@ -2824,11 +2876,11 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
   }
 
   _OverviewKind? _overviewKindOf(WeekBooking booking) {
-    if (booking.status == 'rejected') return _OverviewKind.cancelled;
+    if (booking.isCancelled || booking.status == 'rejected') {
+      return _OverviewKind.cancelled;
+    }
     if (booking.isPending) return _OverviewKind.pending;
-    if (booking.isConfirmed &&
-        _isSlotPast(booking.date, booking.time,
-            minutes: booking.lessonMinutes)) {
+    if (booking.isConfirmed && _isLessonComplete(booking)) {
       return _OverviewKind.completed;
     }
     if (booking.isConfirmed) return _OverviewKind.confirmed;
@@ -3132,11 +3184,13 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
 
   Widget _bookingCard(WeekBooking booking, {bool archive = false}) {
     final course = OnlineCourse.findById(booking.courseId);
-    final settled = _isBookingSettled(booking);
-    final cancelled = booking.status == 'rejected';
+    final complete = _isLessonComplete(booking);
+    final settled = complete || _isBookingSettled(booking);
+    final cancelled =
+        booking.isCancelled || booking.status == 'rejected';
     return Card(
       margin: EdgeInsets.only(bottom: 10),
-      color: settled ? Palette.grey50 : null,
+      color: complete ? Palette.grey50 : null,
       child: Padding(
         padding: EdgeInsets.all(14),
         child: Column(
@@ -3152,7 +3206,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
                     style: TextStyle(
                         fontFamily: "NotoSansKR",
                         fontWeight: FontWeight.bold,
-                        color: settled ? Palette.grey600 : null),
+                        color: complete ? Palette.grey600 : null),
                   ),
                 ),
                 if (booking.isGuestFor(_teacherUid)) ...[
@@ -3176,16 +3230,20 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
                 ],
                 Text(
                   cancelled
-                      ? tr(context, '취소'): settled
-                          ? tr(context, '완료'): booking.statusLabel,
+                      ? booking.statusLabel
+                      : complete
+                          ? tr(context, '완료')
+                          : booking.statusLabel,
                   style: TextStyle(
                     fontFamily: "NotoSansKR",
                     fontSize: 12,
-                    color: cancelled || settled
-                        ? Palette.grey500
-                        : booking.isConfirmed
-                            ? Palette.success
-                            : Palette.warning,
+                    color: cancelled
+                        ? Palette.warning
+                        : complete
+                            ? Palette.grey500
+                            : booking.isConfirmed
+                                ? Palette.success
+                                : Palette.warning,
                   ),
                 ),
               ],
