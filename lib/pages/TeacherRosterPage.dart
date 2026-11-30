@@ -235,7 +235,7 @@ class _TeacherRosterViewState extends State<TeacherRosterView> {
       bookings: _bookings,
       teacherUid: _teacherUid,
       ratings: _ratings,
-      lessonFeeWon: EnrollmentService.lessonFeeWonOf(_teacher),
+      fees: EnrollmentService.feeScheduleOf(_teacher),
     );
     if (stats.ratedCount <= 0) return '';
     return tf(context, ' · 이번달 평균 {p0} ({p1}건)', {'p0': stats.averageStarsLabel, 'p1': stats.ratedCount});

@@ -128,7 +128,8 @@ class TeacherMonthLessonSummary extends StatelessWidget {
         : '';
     if (compact) return '$phase · $due$carry$waiting';
     return '${payroll.monthLabel} · ${tr(context, '월마감은 말일')} · $phase $due'
-        ' · ${tr(context, '건당')} ${TeacherPayroll.won(payroll.lessonFeeWon)}'
+        ' · 20분 ${TeacherPayroll.won(payroll.lessonFeeWon)}'
+        ' · 30분 ${TeacherPayroll.won(payroll.lessonFee30Won)}'
         '$carry$waiting';
   }
 
@@ -192,7 +193,7 @@ class _TeacherMonthHistoryPanelState extends State<TeacherMonthHistoryPanel> {
   List<WeekBooking> _bookings = [];
   List<LessonRating> _ratings = [];
   List<TeacherSettlement> _settlements = [];
-  int _lessonFeeWon = EnrollmentService.lessonPayWon;
+  TeacherFeeSchedule _fees = const TeacherFeeSchedule();
   bool _loading = true;
 
   @override
@@ -219,7 +220,7 @@ class _TeacherMonthHistoryPanelState extends State<TeacherMonthHistoryPanel> {
       _bookings = bookings;
       _ratings = ratings;
       _settlements = settlements;
-      _lessonFeeWon = EnrollmentService.lessonFeeWonOf(profile);
+      _fees = EnrollmentService.feeScheduleOf(profile);
       _loading = false;
     });
   }
@@ -244,7 +245,7 @@ class _TeacherMonthHistoryPanelState extends State<TeacherMonthHistoryPanel> {
         teacherUid: widget.teacherUid,
         year: _month.year,
         month: _month.month,
-        lessonFeeWon: _lessonFeeWon,
+        fees: _fees,
         settlements: _settlements,
       );
 

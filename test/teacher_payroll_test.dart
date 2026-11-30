@@ -11,13 +11,15 @@ WeekBooking _booking({
   DateTime? date,
   String time = '10:00',
   String status = 'confirmed',
+  String courseId = 'c1',
+  int? lessonMinutes,
 }) {
   return WeekBooking(
     id: id,
     userId: 'u1',
     memberName: '학생',
     email: 'a@b.com',
-    courseId: 'c1',
+    courseId: courseId,
     weekId: 'w1',
     weekNumber: 1,
     weekTitle: '1회차',
@@ -26,6 +28,7 @@ WeekBooking _booking({
     status: status,
     teacherId: teacherId,
     createdAt: DateTime(2026, 3, 1),
+    storedLessonMinutes: lessonMinutes,
   );
 }
 
@@ -56,7 +59,7 @@ TeacherPayroll _payroll({
   required DateTime now,
   int year = 2026,
   int month = 3,
-  int lessonFeeWon = 10000,
+  TeacherFeeSchedule fees = const TeacherFeeSchedule(),
   String teacherUid = 't1',
   List<SettlementSnapshot> records = const [],
 }) {
@@ -66,7 +69,7 @@ TeacherPayroll _payroll({
     teacherUid: teacherUid,
     year: year,
     month: month,
-    lessonFeeWon: lessonFeeWon,
+    fees: fees,
     records: records,
     now: now,
   );
@@ -221,11 +224,16 @@ void main() {
       expect(payroll.shownAmount, 0);
     });
 
-    test('회차 수당을 횟수에 곱한다', () {
+    test('20분·30분 수업 수당을 각각 합산한다', () {
       final payroll = _payroll(
         bookings: [
-          _booking(id: 'a'),
-          _booking(id: 'b', date: DateTime(2026, 3, 22)),
+          _booking(id: 'a', lessonMinutes: 20),
+          _booking(
+            id: 'b',
+            date: DateTime(2026, 3, 22),
+            courseId: 'junior_a1',
+            lessonMinutes: 30,
+          ),
         ],
         ratings: [
           _rating(id: 'a', stars: 5, ratedAt: DateTime.utc(2026, 3, 21, 3)),
@@ -237,10 +245,23 @@ void main() {
           ),
         ],
         now: payday,
-        lessonFeeWon: 15000,
+        fees: const TeacherFeeSchedule(fee20Won: 10000, fee30Won: 15000),
       );
-      expect(payroll.shownAmount, 30000);
+      expect(payroll.shownAmount, 25000);
       expect(payroll.averageStars, 4);
+    });
+
+    test('주니어 과정은 저장된 분이 없어도 30분 수당이다', () {
+      final payroll = _payroll(
+        bookings: [
+          _booking(id: 'j', courseId: 'junior_starter'),
+        ],
+        ratings: [
+          _rating(id: 'j', ratedAt: DateTime.utc(2026, 3, 21, 3)),
+        ],
+        now: payday,
+      );
+      expect(payroll.shownAmount, 15000);
     });
 
     test('예약 번호가 없는 예전 지급 기록은 다음 입금으로 넘기지 않는다', () {
@@ -302,7 +323,7 @@ void main() {
           ),
         ],
         now: DateTime.utc(2026, 4, 20, 3),
-        lessonFeeWon: 20000,
+        fees: const TeacherFeeSchedule(fee20Won: 20000),
         records: [
           SettlementSnapshot(
             yearMonth: '2026-03',

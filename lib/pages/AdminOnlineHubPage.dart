@@ -199,6 +199,7 @@ class _AdminEnrollmentTabState extends State<AdminEnrollmentTab> {
   final emailController = TextEditingController();
   final sessionsController = TextEditingController(text: '8');
   OnlineCourse? _selectedCourse = OnlineCourse.all.first;
+  int _assignLessonMinutes = EnrollmentService.lessonMinutes;
   List<EnrollmentRecord> _enrollments = [];
   List<WeekBooking> _gateBookings = [];
   List<LessonRating> _gateRatings = [];
@@ -259,6 +260,9 @@ class _AdminEnrollmentTabState extends State<AdminEnrollmentTab> {
       courseId: course.id,
       totalSessions: totalSessions,
       allowedMemberIds: allowedIds,
+      lessonMinutes: EnrollmentService.allowsSelectableLessonMinutes(course.id)
+          ? _assignLessonMinutes
+          : null,
     );
 
     if (!mounted) return;
@@ -488,6 +492,10 @@ class _AdminEnrollmentTabState extends State<AdminEnrollmentTab> {
                       if (value != null && value.fixedSpeakingPrice) {
                         sessionsController.text = '${value.defaultSessions}';
                       }
+                      if (value != null) {
+                        _assignLessonMinutes =
+                            EnrollmentService.lessonMinutesForCourse(value.id);
+                      }
                     });
                   },
                 ),
@@ -503,6 +511,36 @@ class _AdminEnrollmentTabState extends State<AdminEnrollmentTab> {
                     fillColor: Palette.white,
                   ),
                 ),
+                if (_selectedCourse != null &&
+                    EnrollmentService.allowsSelectableLessonMinutes(
+                        _selectedCourse!.id)) ...[
+                  SizedBox(height: 12),
+                  DropdownButtonFormField<int>(
+                    initialValue: _assignLessonMinutes,
+                    decoration: InputDecoration(
+                      labelText: tr(context, '수업 시간'),
+                      border: OutlineInputBorder(),
+                      filled: true,
+                      fillColor: Palette.white,
+                      helperText: tr(context, '재원생 프리토킹은 20분 또는 30분으로 배정합니다.'),
+                    ),
+                    items: EnrollmentService.lessonMinuteOptions
+                        .map((minutes) => DropdownMenuItem(
+                              value: minutes,
+                              child: Text(
+                                minutes == EnrollmentService.juniorLessonMinutes
+                                    ? tr(context, '30분')
+                                    : tr(context, '20분'),
+                                style: TextStyle(fontFamily: "NotoSansKR"),
+                              ),
+                            ))
+                        .toList(),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _assignLessonMinutes = value);
+                    },
+                  ),
+                ],
                 SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -2325,6 +2363,7 @@ class _TeacherEditDialogState extends State<_TeacherEditDialog> {
   late final TextEditingController _bankAccountCtrl;
   late final TextEditingController _accountHolderCtrl;
   late final TextEditingController _lessonFeeCtrl;
+  late final TextEditingController _lessonFee30Ctrl;
   late final TextEditingController _passwordCtrl;
   Uint8List? _newPhoto;
   bool _saving = false;
@@ -2356,6 +2395,8 @@ class _TeacherEditDialogState extends State<_TeacherEditDialog> {
         text: widget.teacher['accountHolder']?.toString() ?? '');
     _lessonFeeCtrl = TextEditingController(
         text: '${EnrollmentService.lessonFeeWonOf(widget.teacher)}');
+    _lessonFee30Ctrl = TextEditingController(
+        text: '${EnrollmentService.lessonFee30WonOf(widget.teacher)}');
     _passwordCtrl = TextEditingController();
   }
 
@@ -2370,6 +2411,7 @@ class _TeacherEditDialogState extends State<_TeacherEditDialog> {
     _bankAccountCtrl.dispose();
     _accountHolderCtrl.dispose();
     _lessonFeeCtrl.dispose();
+    _lessonFee30Ctrl.dispose();
     _passwordCtrl.dispose();
     super.dispose();
   }
@@ -2397,7 +2439,12 @@ class _TeacherEditDialogState extends State<_TeacherEditDialog> {
       return;
     }
     final lessonFee = int.tryParse(_lessonFeeCtrl.text.replaceAll(',', '').trim());
-    if (lessonFee == null || lessonFee < 0) {
+    final lessonFee30 =
+        int.tryParse(_lessonFee30Ctrl.text.replaceAll(',', '').trim());
+    if (lessonFee == null ||
+        lessonFee < 0 ||
+        lessonFee30 == null ||
+        lessonFee30 < 0) {
       _showError(tr(context, '회차 수당은 0원 이상의 숫자로 입력해 주세요.'));
       return;
     }
@@ -2415,6 +2462,7 @@ class _TeacherEditDialogState extends State<_TeacherEditDialog> {
         bankAccount: _bankAccountCtrl.text,
         accountHolder: _accountHolderCtrl.text,
         lessonFeeWon: lessonFee,
+        lessonFee30Won: lessonFee30,
         photoBytes: _newPhoto,
         photoFileName: _newPhoto == null ? null : 'teacher.jpg',
         password: _passwordCtrl.text.trim(),
@@ -2508,8 +2556,18 @@ class _TeacherEditDialogState extends State<_TeacherEditDialog> {
                 controller: _lessonFeeCtrl,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
-                  labelText: tr(context, '회차 수당 (원)'),
-                  helperText: tr(context, '없으면 회차당 10,000원으로 계산합니다.'),
+                  labelText: tr(context, '20분 수업 수당 (원)'),
+                  helperText: tr(context, '일반·재원생 20분 기본은 10,000원입니다.'),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              SizedBox(height: 12),
+              TextField(
+                controller: _lessonFee30Ctrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: tr(context, '30분 수업 수당 (원)'),
+                  helperText: tr(context, '주니어·재원생 30분 기본은 15,000원입니다.'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -2622,6 +2680,7 @@ class _TeacherRegisterDialogState extends State<_TeacherRegisterDialog> {
   final _bankAccountCtrl = TextEditingController();
   final _accountHolderCtrl = TextEditingController();
   final _lessonFeeCtrl = TextEditingController(text: '10000');
+  final _lessonFee30Ctrl = TextEditingController(text: '15000');
   final _nationalityCtrl = TextEditingController();
   final _introCtrl = TextEditingController();
   Uint8List? _photo;
@@ -2638,6 +2697,7 @@ class _TeacherRegisterDialogState extends State<_TeacherRegisterDialog> {
     _bankAccountCtrl.dispose();
     _accountHolderCtrl.dispose();
     _lessonFeeCtrl.dispose();
+    _lessonFee30Ctrl.dispose();
     _nationalityCtrl.dispose();
     _introCtrl.dispose();
     super.dispose();
@@ -2669,7 +2729,12 @@ class _TeacherRegisterDialogState extends State<_TeacherRegisterDialog> {
     }
     final lessonFee =
         int.tryParse(_lessonFeeCtrl.text.replaceAll(',', '').trim());
-    if (lessonFee == null || lessonFee < 0) {
+    final lessonFee30 =
+        int.tryParse(_lessonFee30Ctrl.text.replaceAll(',', '').trim());
+    if (lessonFee == null ||
+        lessonFee < 0 ||
+        lessonFee30 == null ||
+        lessonFee30 < 0) {
       _showError(tr(context, '회차 수당은 0원 이상의 숫자로 입력해 주세요.'));
       return;
     }
@@ -2690,6 +2755,7 @@ class _TeacherRegisterDialogState extends State<_TeacherRegisterDialog> {
         bankAccount: _bankAccountCtrl.text.trim(),
         accountHolder: _accountHolderCtrl.text.trim(),
         lessonFeeWon: lessonFee,
+        lessonFee30Won: lessonFee30,
       );
     } catch (e) {
       error = tr(context, '강사 등록 중 오류가 발생했습니다.');
@@ -2797,8 +2863,18 @@ class _TeacherRegisterDialogState extends State<_TeacherRegisterDialog> {
                 controller: _lessonFeeCtrl,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
-                  labelText: tr(context, '회차 수당 (원)'),
-                  helperText: tr(context, '기본값은 회차당 10,000원입니다.'),
+                  labelText: tr(context, '20분 수업 수당 (원)'),
+                  helperText: tr(context, '일반·재원생 20분 기본은 10,000원입니다.'),
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              SizedBox(height: 12),
+              TextField(
+                controller: _lessonFee30Ctrl,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: tr(context, '30분 수업 수당 (원)'),
+                  helperText: tr(context, '주니어·재원생 30분 기본은 15,000원입니다.'),
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -2919,7 +2995,7 @@ class _AdminTeacherTabState extends State<AdminTeacherTab> {
       bookings: _bookings,
       teacherUid: uid,
       ratings: _ratings,
-      lessonFeeWon: EnrollmentService.lessonFeeWonOf(teacher),
+      fees: EnrollmentService.feeScheduleOf(teacher),
     );
   }
 

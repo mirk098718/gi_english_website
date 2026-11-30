@@ -29,8 +29,9 @@ class AuthService {
   /// 메인 관리자 이메일 (기존 계정).
   static const String ownerEmail = 'gienglish.paju@gmail.com';
 
-  /// 강사 문서에 회차 수당이 없을 때의 기본값.
+  /// 강사 문서에 회차 수당이 없을 때의 기본값. 20분 1만 · 30분 1.5만.
   static const int defaultLessonFeeWon = 10000;
+  static const int defaultLessonFee30Won = 15000;
 
   static const String _bankCollection = 'teacher_bank_accounts';
   static const String _settlementCollection = 'teacher_settlements';
@@ -760,6 +761,9 @@ class AuthService {
       final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
       final start = DateTime(day.year, day.month, day.day, hour, minute);
       final lessonMinutes = (() {
+        final raw = data['lessonMinutes'];
+        if (raw is int && raw > 0) return raw >= 30 ? 30 : 20;
+        if (raw is num && raw > 0) return raw >= 30 ? 30 : 20;
         final courseId = data['courseId']?.toString() ?? '';
         if (courseId.startsWith('junior_')) return 30;
         return 20;
@@ -1010,6 +1014,7 @@ class AuthService {
     String bankAccount = '',
     String accountHolder = '',
     int lessonFeeWon = defaultLessonFeeWon,
+    int lessonFee30Won = defaultLessonFee30Won,
     Uint8List? photoBytes,
     String? photoFileName,
   }) async {
@@ -1076,6 +1081,9 @@ class AuthService {
         'role': 'teacher',
         'isActive': true,
         'lessonFeeWon': lessonFeeWon < 0 ? defaultLessonFeeWon : lessonFeeWon,
+        'lessonFee20Won': lessonFeeWon < 0 ? defaultLessonFeeWon : lessonFeeWon,
+        'lessonFee30Won':
+            lessonFee30Won < 0 ? defaultLessonFee30Won : lessonFee30Won,
         'bookingOffer': TeacherBookingOffer.both,
         'selectableAtCheckout': true,
         'acceptsCoTeaching': true,
@@ -1531,6 +1539,7 @@ class AuthService {
     String bankAccount = '',
     String accountHolder = '',
     int lessonFeeWon = defaultLessonFeeWon,
+    int lessonFee30Won = defaultLessonFee30Won,
     Uint8List? photoBytes,
     String? photoFileName,
     String? password,
@@ -1582,6 +1591,9 @@ class AuthService {
         'photoUrl': photoUrl,
         'nativeProfileId': profileId,
         'lessonFeeWon': lessonFeeWon < 0 ? defaultLessonFeeWon : lessonFeeWon,
+        'lessonFee20Won': lessonFeeWon < 0 ? defaultLessonFeeWon : lessonFeeWon,
+        'lessonFee30Won':
+            lessonFee30Won < 0 ? defaultLessonFee30Won : lessonFee30Won,
         'bankName': FieldValue.delete(),
         'bankAccount': FieldValue.delete(),
         'accountHolder': FieldValue.delete(),

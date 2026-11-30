@@ -7,6 +7,8 @@ import 'package:gi_english_website/util/LessonRatingService.dart';
 /// 월마감은 말일이다. 그 달 1일부터 말일까지 끝난 수업이 마감분이다.
 /// 지급일은 다음 달 10일이다. 말일 이후의 별점은 수업 달 카드에 남고,
 /// 별점이 끝난 달의 다음 10일에 지급한다.
+///
+/// 완료 수업 금액은 수업 분(20/30)에 맞는 [fees]로 합산한다.
 class TeacherPayroll {
   static const Duration seoulOffset = Duration(hours: 9);
 
@@ -15,16 +17,25 @@ class TeacherPayroll {
   final DateTime deposit;
   final bool monthClosed;
   final bool paydayReached;
-  final int lessonFeeWon;
+  final TeacherFeeSchedule fees;
 
   /// 이번 달 수업 중 이번 입금에 들어가는 횟수.
   final int closedCount;
 
+  /// 이번 달 수업 중 이번 입금에 들어가는 금액.
+  final int closedAmount;
+
   /// 앞달에서 이번 입금으로 넘어온 횟수.
   final int carryInCount;
 
+  /// 앞달에서 이번 입금으로 넘어온 금액.
+  final int carryInAmount;
+
   /// 이번 달 수업 중 다음 입금으로 넘기는 횟수.
   final int lateCount;
+
+  /// 이번 달 수업 중 다음 입금으로 넘기는 금액.
+  final int lateAmountWon;
   final int awaitingCount;
   final int cancelledCount;
 
@@ -51,10 +62,13 @@ class TeacherPayroll {
     required this.deposit,
     required this.monthClosed,
     required this.paydayReached,
-    required this.lessonFeeWon,
+    required this.fees,
     required this.closedCount,
+    required this.closedAmount,
     required this.carryInCount,
+    required this.carryInAmount,
     required this.lateCount,
+    required this.lateAmountWon,
     required this.awaitingCount,
     required this.cancelledCount,
     required this.omittedCount,
@@ -71,6 +85,11 @@ class TeacherPayroll {
     required this.payoutBookingIds,
   });
 
+  /// 20분 단가. 예전 UI·지급 기록 호환.
+  int get lessonFeeWon => fees.fee20Won;
+
+  int get lessonFee30Won => fees.fee30Won;
+
   bool get isEstimate => !paid && !monthClosed;
 
   bool get canMarkPaid => !paid && paydayReached;
@@ -83,9 +102,9 @@ class TeacherPayroll {
       paid ? recordedCount : closedCount + carryInCount;
 
   int get shownAmount =>
-      paid ? recordedAmount : shownPayoutCount * lessonFeeWon;
+      paid ? recordedAmount : closedAmount + carryInAmount;
 
-  int get lateAmount => lateCount * lessonFeeWon;
+  int get lateAmount => lateAmountWon;
 
   String get monthLabel => '$year년 $month월';
 
@@ -186,8 +205,9 @@ class TeacherPayroll {
     required String teacherUid,
     required int year,
     required int month,
-    required int lessonFeeWon,
     required List<TeacherSettlement> settlements,
+    TeacherFeeSchedule? fees,
+    @Deprecated('Use fees') int? lessonFeeWon,
     DateTime? now,
   }) {
     return compute(
@@ -196,7 +216,10 @@ class TeacherPayroll {
       teacherUid: teacherUid,
       year: year,
       month: month,
-      lessonFeeWon: lessonFeeWon,
+      fees: fees ??
+          TeacherFeeSchedule(
+            fee20Won: lessonFeeWon ?? EnrollmentService.lessonPayWon,
+          ),
       records: settlements.map(SettlementSnapshot.fromSettlement).toList(),
       now: now,
     );
@@ -208,7 +231,8 @@ class TeacherPayroll {
     required String teacherUid,
     required int year,
     required int month,
-    required int lessonFeeWon,
+    TeacherFeeSchedule? fees,
+    @Deprecated('Use fees') int? lessonFeeWon,
     List<SettlementSnapshot> records = const [],
     DateTime? now,
   }) {
@@ -218,7 +242,12 @@ class TeacherPayroll {
     final viewedKey = _monthKey(year, month);
     final monthClosed = !clock.toUtc().isBefore(monthEnd);
     final paydayReached = !clock.toUtc().isBefore(deposit);
-    final fee = lessonFeeWon < 0 ? EnrollmentService.lessonPayWon : lessonFeeWon;
+    final schedule = fees ??
+        TeacherFeeSchedule(
+          fee20Won: lessonFeeWon != null && lessonFeeWon >= 0
+              ? lessonFeeWon
+              : EnrollmentService.lessonPayWon,
+        );
 
     final legacyMonths = <String>{};
     final paidIds = <String>{};
@@ -242,8 +271,11 @@ class TeacherPayroll {
     }
 
     var closed = 0;
+    var closedWon = 0;
     var carry = 0;
+    var carryWon = 0;
     var late = 0;
+    var lateWon = 0;
     var awaiting = 0;
     var cancelled = 0;
     var omitted = 0;
@@ -271,6 +303,7 @@ class TeacherPayroll {
       if (completed == null) continue;
       if (paidIds.contains(booking.id)) continue;
 
+      final pay = schedule.forMinutes(booking.lessonMinutes);
       final classLegacy = legacyMonths.contains(classKey);
       if (inViewed && classLegacy) {
         final paidAt = viewed?.paidAt;
@@ -286,13 +319,16 @@ class TeacherPayroll {
       if (doneKey == viewedKey) {
         if (inViewed) {
           closed += 1;
+          closedWon += pay;
           payoutIds.add(booking.id);
         } else if (classIndex < viewedIndex) {
           carry += 1;
+          carryWon += pay;
           payoutIds.add(booking.id);
         }
       } else if (inViewed && _monthIndex(doneKey) > viewedIndex) {
         late += 1;
+        lateWon += pay;
       }
     }
 
@@ -318,10 +354,13 @@ class TeacherPayroll {
       deposit: deposit,
       monthClosed: monthClosed,
       paydayReached: paydayReached,
-      lessonFeeWon: fee,
+      fees: schedule,
       closedCount: paid ? recordedClosed : closed,
+      closedAmount: paid ? 0 : closedWon,
       carryInCount: paid ? recordedCarry : carry,
+      carryInAmount: paid ? 0 : carryWon,
       lateCount: legacyPaid ? 0 : late,
+      lateAmountWon: legacyPaid ? 0 : lateWon,
       awaitingCount: awaiting,
       cancelledCount: cancelled,
       omittedCount: legacyPaid ? omitted : 0,
@@ -369,7 +408,7 @@ class TeacherPayroll {
         booking.date.day,
       ).add(const Duration(hours: 12));
     }
-    return start.add(Duration(minutes: EnrollmentService.lessonMinutes));
+    return start.add(Duration(minutes: booking.lessonMinutes));
   }
 
   static int _monthIndex(String key) {

@@ -194,7 +194,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
   String _teacherUid = '';
   String _writerName = '';
   String _staffPhone = '';
-  int _lessonFeeWon = EnrollmentService.lessonPayWon;
+  TeacherFeeSchedule _fees = const TeacherFeeSchedule();
   DateTime? _selectAnchorDate;
   String? _selectAnchorTime;
   bool _selecting = false;
@@ -237,12 +237,12 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
         ? <TeacherSettlement>[]
         : await AuthService.listLessonSettlementsFor(uid);
     if (widget.standalone || widget.schoolOverview) {
-      var lessonFeeWon = EnrollmentService.lessonPayWon;
+      var fees = const TeacherFeeSchedule();
       if (widget.standalone && !widget.schoolOverview && uid.isNotEmpty) {
         final profile = widget.teacherUid.isNotEmpty
             ? await AuthService.staffProfile(widget.teacherUid)
             : await AuthService.currentStaffProfile();
-        lessonFeeWon = EnrollmentService.lessonFeeWonOf(profile);
+        fees = EnrollmentService.feeScheduleOf(profile);
       }
       if (!mounted) return;
       setState(() {
@@ -256,7 +256,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
         _materials = [];
         _staffPhone = '';
         _writerName = '';
-        _lessonFeeWon = lessonFeeWon;
+        _fees = fees;
         _notifications = [];
         _loading = false;
       });
@@ -265,7 +265,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
     final profile = widget.teacherUid.isNotEmpty
         ? await AuthService.staffProfile(widget.teacherUid)
         : await AuthService.currentStaffProfile();
-    final lessonFeeWon = EnrollmentService.lessonFeeWonOf(profile);
+    final fees = EnrollmentService.feeScheduleOf(profile);
     final writerName = await AuthService.getAdminName();
     final notifications = widget.teacherUid.isNotEmpty
         ? <AppNotification>[]
@@ -289,7 +289,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
       _writerName = (profile?['name']?.toString() ?? '').trim().isNotEmpty
           ? profile!['name'].toString().trim()
           : writerName;
-      _lessonFeeWon = lessonFeeWon;
+      _fees = fees;
       _notifications = notifications.where((item) => !item.read).toList();
       _loading = false;
     });
@@ -1102,7 +1102,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
       teacherUid: _teacherUid,
       year: now.year,
       month: now.month,
-      lessonFeeWon: _lessonFeeWon,
+      fees: _fees,
       settlements: _settlements,
     );
   }

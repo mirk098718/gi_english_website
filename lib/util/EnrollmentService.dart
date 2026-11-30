@@ -1547,6 +1547,7 @@ class EnrollmentService {
     bool isPaid = false,
     int paidAmount = 0,
     String paymentNote = '',
+    int? lessonMinutes,
   }) async {
     try {
       if (totalSessions <= 0) {
@@ -1587,6 +1588,11 @@ class EnrollmentService {
         return '이미 배정된 과정입니다. 회원의 배정 목록에서 변경 또는 복구해주세요.';
       }
 
+      final minutes = resolveLessonMinutes(
+        courseId: courseId,
+        enrollmentMinutes: lessonMinutes,
+      );
+
       final payload = <String, dynamic>{
         'userId': userId,
         'email': email.trim(),
@@ -1597,6 +1603,7 @@ class EnrollmentService {
         'totalSessions': totalSessions,
         'completedSessions': 0,
         'remainingSessions': totalSessions,
+        'lessonMinutes': minutes,
         'isPaid': isPaid,
         'paidAmount': paidAmount,
         'paymentNote': paymentNote,
@@ -1736,6 +1743,8 @@ class EnrollmentService {
           'completedSessions': completed,
           'remainingSessions': (totalSessions - completed).clamp(0, 1 << 31),
           'isActive': true,
+          if (courseChanged)
+            'lessonMinutes': resolveLessonMinutes(courseId: courseId),
           if (!keepLectureAccess)
             'expiresAt': Timestamp.fromDate(
               expiresAtFromStart(start, totalSessions),
@@ -2665,16 +2674,24 @@ class EnrollmentService {
   }
 
   /// 예약 칸은 30분 간격. 오전 7시 30분부터 밤 11:00까지. 마지막 11:30은 두지 않는다.
-  /// 실제 수업은 [lessonMinutes]분, 강사 정산은 [lessonPayWon]원/건.
+  /// 실제 수업 길이는 예약의 [lessonMinutes](없으면 과정 기본)로 두고,
+  /// 강사 정산은 그 분에 맞는 [TeacherFeeSchedule]로 책정한다.
   static List<String> get bookingTimeSlots => TeacherClassBands.timeSlots;
 
+  /// 일반·재원생 기본 수업 길이.
   static const int lessonMinutes = 20;
 
-  /// 주니어 화상은 30분. 다른 화상수업은 20분.
+  /// 주니어 화상은 30분. 재원생은 배정/예약에 20·30을 둘 수 있다.
   static const int juniorLessonMinutes = 30;
+
+  static const List<int> lessonMinuteOptions = [lessonMinutes, juniorLessonMinutes];
 
   static bool isJuniorCourse(String courseId) =>
       courseId.startsWith('junior_');
+
+  /// 재원생 프리토킹은 배정마다 20·30분을 고를 수 있다.
+  static bool allowsSelectableLessonMinutes(String courseId) =>
+      courseId == OnlineCourse.enrolledFreeTalk.id;
 
   /// 일시적으로 주니어 회차 순차 잠금을 끈다. 다시 켤 때 true로 돌린다.
   static const bool juniorSequentialLockEnabled = false;
@@ -2742,9 +2759,28 @@ class EnrollmentService {
     }
   }
 
+  /// 과정 기본 수업 길이. 주니어 30분, 그 외(일반·재원생 기본) 20분.
   static int lessonMinutesForCourse(String courseId) =>
       isJuniorCourse(courseId) ? juniorLessonMinutes : lessonMinutes;
-  static const int lessonPayWon = 10000;
+
+  /// 예약·배정에 쓸 수업 분. 저장된 값이 있으면 20/30으로 맞추고, 없으면 과정 기본.
+  static int resolveLessonMinutes({
+    required String courseId,
+    int? storedMinutes,
+    int? enrollmentMinutes,
+  }) {
+    final raw = storedMinutes ?? enrollmentMinutes;
+    if (raw != null && raw > 0) {
+      return raw >= juniorLessonMinutes ? juniorLessonMinutes : lessonMinutes;
+    }
+    return lessonMinutesForCourse(courseId);
+  }
+
+  /// 20분 기본 수당. 레거시·표시용 별칭.
+  static const int lessonPayWon = TeacherFeeSchedule.default20Won;
+
+  /// 30분 기본 수당.
+  static const int lessonPay30Won = TeacherFeeSchedule.default30Won;
 
   /// 수업 시작 이 시간 전까지는 수강생이 예약을 취소하거나 옮길 수 있다.
   static const Duration bookingChangeLead = Duration(hours: 3);
@@ -2752,15 +2788,16 @@ class EnrollmentService {
   /// 고정 수업은 하루 전까지만 대체 시간을 고를 수 있다.
   static const Duration fixedBookingChangeLead = FixedWeeklySchedule.changeLead;
 
-  /// 강사 문서의 회차 수당. 없으면 기본 10,000원.
-  static int lessonFeeWonOf(Map<String, dynamic>? data) {
-    final raw = data?['lessonFeeWon'];
-    if (raw is int && raw >= 0) return raw;
-    if (raw is num && raw >= 0) return raw.round();
-    final parsed = int.tryParse('${raw ?? ''}'.replaceAll(',', '').trim());
-    if (parsed != null && parsed >= 0) return parsed;
-    return lessonPayWon;
-  }
+  /// 강사 문서의 20분 회차 수당. 없으면 기본 10,000원.
+  static int lessonFeeWonOf(Map<String, dynamic>? data) =>
+      TeacherFeeSchedule.fromTeacher(data).fee20Won;
+
+  /// 강사 문서의 30분 회차 수당. 없으면 기본 15,000원.
+  static int lessonFee30WonOf(Map<String, dynamic>? data) =>
+      TeacherFeeSchedule.fromTeacher(data).fee30Won;
+
+  static TeacherFeeSchedule feeScheduleOf(Map<String, dynamic>? data) =>
+      TeacherFeeSchedule.fromTeacher(data);
 
   static DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
@@ -3363,6 +3400,7 @@ class EnrollmentService {
             'dateKey': TeacherScheduleService.dateKey(lesson.date),
             if (scheduled != null)
               'scheduledAt': Timestamp.fromDate(scheduled),
+            'lessonMinutes': lessonMinutesForCourse(course.id),
             'status': 'pending',
             'teacherId': teacherUid,
             'nativeTeacherId': teacher.id,
@@ -3482,6 +3520,7 @@ class EnrollmentService {
 
     DocumentReference<Map<String, dynamic>>? enrollmentRef;
     var rosterTeacherId = '';
+    var enrollmentLessonMinutes = 0;
     try {
       final enrollmentDocs = await _firestore
           .collection('enrollments')
@@ -3491,12 +3530,18 @@ class EnrollmentService {
         if (doc.data()['courseId']?.toString() != courseId) continue;
         enrollmentRef = doc.reference;
         rosterTeacherId = doc.data()['teacherId']?.toString() ?? '';
+        enrollmentLessonMinutes = _intValue(doc.data()['lessonMinutes']);
         break;
       }
     } catch (e) {
       print('수강 배정 조회 오류: $e');
     }
     if (rosterTeacherId.isEmpty) rosterTeacherId = teacherUid;
+    final bookingLessonMinutes = resolveLessonMinutes(
+      courseId: course.id,
+      enrollmentMinutes:
+          enrollmentLessonMinutes > 0 ? enrollmentLessonMinutes : null,
+    );
 
     final bookingRefs = [
       for (var i = 0; i < lessons.length; i++)
@@ -3547,6 +3592,7 @@ class EnrollmentService {
             'dateKey': TeacherScheduleService.dateKey(lesson.date),
             if (scheduled != null)
               'scheduledAt': Timestamp.fromDate(scheduled),
+            'lessonMinutes': bookingLessonMinutes,
             'status': 'confirmed',
             'confirmedAt': FieldValue.serverTimestamp(),
             'confirmedBy': '관리자',
@@ -3737,6 +3783,7 @@ class EnrollmentService {
           'time': time,
           'dateKey': TeacherScheduleService.dateKey(day),
           if (scheduled != null) 'scheduledAt': Timestamp.fromDate(scheduled),
+          'lessonMinutes': current.lessonMinutes,
           'status': 'confirmed',
           'teacherId': teacherUid,
           'nativeTeacherId':
@@ -3943,6 +3990,7 @@ class EnrollmentService {
           'date': Timestamp.fromDate(day),
           'time': time,
           if (scheduled != null) 'scheduledAt': Timestamp.fromDate(scheduled),
+          'lessonMinutes': enrollment.resolvedLessonMinutes,
           'status': 'pending',
           'teacherId': teacherUid,
           'dateKey': TeacherScheduleService.dateKey(day),
@@ -4222,6 +4270,8 @@ class EnrollmentService {
           'date': Timestamp.fromDate(day),
           'time': time,
           if (scheduled != null) 'scheduledAt': Timestamp.fromDate(scheduled),
+          'lessonMinutes': current.storedLessonMinutes ??
+              enrollment.resolvedLessonMinutes,
           'status': 'pending',
           'teacherId': teacherUid,
           'nativeTeacherId': data['nativeTeacherId']?.toString() ??
@@ -4674,6 +4724,42 @@ class TeacherBookingBoard {
   }
 }
 
+/// 강사 수업 수당. 완료 수업 분에 따라 20분·30분 단가를 쓴다.
+class TeacherFeeSchedule {
+  static const int default20Won = 10000;
+  static const int default30Won = 15000;
+
+  final int fee20Won;
+  final int fee30Won;
+
+  const TeacherFeeSchedule({
+    this.fee20Won = default20Won,
+    this.fee30Won = default30Won,
+  });
+
+  int forMinutes(int minutes) =>
+      minutes >= EnrollmentService.juniorLessonMinutes ? fee30Won : fee20Won;
+
+  static int _nonNeg(dynamic raw, int fallback) {
+    if (raw is int && raw >= 0) return raw;
+    if (raw is num && raw >= 0) return raw.round();
+    final parsed = int.tryParse('${raw ?? ''}'.replaceAll(',', '').trim());
+    if (parsed != null && parsed >= 0) return parsed;
+    return fallback;
+  }
+
+  /// 강사 문서. `lessonFee20Won`·`lessonFee30Won`을 쓰고,
+  /// 예전 `lessonFeeWon`은 20분 단가로 본다.
+  static TeacherFeeSchedule fromTeacher(Map<String, dynamic>? data) {
+    final fee20 = _nonNeg(
+      data?['lessonFee20Won'] ?? data?['lessonFeeWon'],
+      default20Won,
+    );
+    final fee30 = _nonNeg(data?['lessonFee30Won'], default30Won);
+    return TeacherFeeSchedule(fee20Won: fee20, fee30Won: fee30);
+  }
+}
+
 class WeekBooking {
   final String id;
   final String userId;
@@ -4701,6 +4787,8 @@ class WeekBooking {
   final bool fixedSchedule;
   final String orderId;
   final String rosterTeacherId;
+  /// Firestore에 저장된 수업 분. 없으면 과정 기본으로 해석한다.
+  final int? storedLessonMinutes;
 
   WeekBooking({
     required this.id,
@@ -4729,11 +4817,15 @@ class WeekBooking {
     this.fixedSchedule = false,
     this.orderId = '',
     this.rosterTeacherId = '',
+    this.storedLessonMinutes,
   });
 
   bool get isJunior => EnrollmentService.isJuniorCourse(courseId);
 
-  int get lessonMinutes => EnrollmentService.lessonMinutesForCourse(courseId);
+  int get lessonMinutes => EnrollmentService.resolveLessonMinutes(
+        courseId: courseId,
+        storedMinutes: storedLessonMinutes,
+      );
 
   bool get isPending => status == 'pending';
   bool get isConfirmed => status == 'confirmed';
@@ -4801,6 +4893,12 @@ class WeekBooking {
       fixedSchedule: data['fixedSchedule'] == true,
       rosterTeacherId: data['rosterTeacherId']?.toString() ?? '',
       orderId: data['orderId']?.toString() ?? '',
+      storedLessonMinutes: () {
+        final raw = data['lessonMinutes'];
+        if (raw is int && raw > 0) return raw;
+        if (raw is num && raw > 0) return raw.round();
+        return int.tryParse('${raw ?? ''}'.trim());
+      }(),
     );
   }
 }
@@ -4814,7 +4912,8 @@ class TeacherMonthStats {
   final int awaitingCount;
   final int ratedCount;
   final int starSum;
-  final int lessonFeeWon;
+  final TeacherFeeSchedule fees;
+  final int incomeWon;
 
   TeacherMonthStats({
     required this.year,
@@ -4824,10 +4923,23 @@ class TeacherMonthStats {
     this.awaitingCount = 0,
     this.ratedCount = 0,
     this.starSum = 0,
-    int? lessonFeeWon,
-  }) : lessonFeeWon = lessonFeeWon ?? EnrollmentService.lessonPayWon;
+    TeacherFeeSchedule? fees,
+    int? incomeWon,
+    @Deprecated('Use fees.fee20Won') int? lessonFeeWon,
+  })  : fees = fees ??
+            TeacherFeeSchedule(
+              fee20Won: lessonFeeWon ?? EnrollmentService.lessonPayWon,
+            ),
+        incomeWon = incomeWon ??
+            (completedCount *
+                (fees ??
+                        TeacherFeeSchedule(
+                          fee20Won:
+                              lessonFeeWon ?? EnrollmentService.lessonPayWon,
+                        ))
+                    .fee20Won);
 
-  int get incomeWon => completedCount * lessonFeeWon;
+  int get lessonFeeWon => fees.fee20Won;
 
   String get monthLabel =>
       AppLanguage.instance.fill('{p0}년 {p1}월', {'p0': year, 'p1': month});
@@ -4866,12 +4978,18 @@ class TeacherMonthStats {
     int ratedCount = 0,
     int starSum = 0,
     DateTime? now,
-    int? lessonFeeWon,
+    TeacherFeeSchedule? fees,
+    @Deprecated('Use fees') int? lessonFeeWon,
   }) {
+    final schedule = fees ??
+        TeacherFeeSchedule(
+          fee20Won: lessonFeeWon ?? EnrollmentService.lessonPayWon,
+        );
     final current = now ?? DateTime.now();
     var completed = 0;
     var cancelled = 0;
     var awaiting = 0;
+    var income = 0;
     for (final booking in bookings) {
       if (!taughtBy(booking, teacherUid)) continue;
       if (booking.date.year != current.year ||
@@ -4882,6 +5000,7 @@ class TeacherMonthStats {
         cancelled += 1;
       } else if (booking.isConfirmed && isCompleted(booking)) {
         completed += 1;
+        income += schedule.forMinutes(booking.lessonMinutes);
       } else if (booking.isConfirmed &&
           (isAwaitingPay?.call(booking) ?? false)) {
         awaiting += 1;
@@ -4895,7 +5014,8 @@ class TeacherMonthStats {
       awaitingCount: awaiting,
       ratedCount: ratedCount,
       starSum: starSum,
-      lessonFeeWon: lessonFeeWon,
+      fees: schedule,
+      incomeWon: income,
     );
   }
 }
@@ -5068,6 +5188,8 @@ class EnrollmentRecord {
   final List<FixedSession> sessionPlan;
   final int juniorLevel;
   final String juniorLevelBand;
+  /// 배정에 저장된 수업 분. 재원생 20/30 선택용. 0이면 과정 기본.
+  final int lessonMinutes;
 
   EnrollmentRecord({
     required this.id,
@@ -5095,7 +5217,14 @@ class EnrollmentRecord {
     this.sessionPlan = const [],
     this.juniorLevel = 0,
     this.juniorLevelBand = '',
+    this.lessonMinutes = 0,
   });
+
+  /// 이 배정의 실제 수업 분(재원생 선택분 포함).
+  int get resolvedLessonMinutes => EnrollmentService.resolveLessonMinutes(
+        courseId: courseId,
+        enrollmentMinutes: lessonMinutes > 0 ? lessonMinutes : null,
+      );
 
   JuniorLevel? get juniorLevelInfo => JuniorLevel.parse(
         band: juniorLevelBand,
@@ -5203,6 +5332,7 @@ class EnrollmentRecord {
       sessionPlan: sessionPlan,
       juniorLevel: EnrollmentService._intValue(data['juniorLevel']),
       juniorLevelBand: data['juniorLevelBand']?.toString() ?? '',
+      lessonMinutes: EnrollmentService._intValue(data['lessonMinutes']),
     );
   }
 }

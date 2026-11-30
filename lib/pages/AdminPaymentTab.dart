@@ -559,7 +559,7 @@ class _TeacherPayrollPaneState extends State<_TeacherPayrollPane> {
       teacherUid: uid,
       year: _month.year,
       month: _month.month,
-      lessonFeeWon: EnrollmentService.lessonFeeWonOf(teacher),
+      fees: EnrollmentService.feeScheduleOf(teacher),
       settlements: widget.settlements.values
           .where((item) => item.teacherUid == uid)
           .toList(),
@@ -682,11 +682,11 @@ class _TeacherPayrollPaneState extends State<_TeacherPayrollPane> {
           ),
           const SizedBox(height: 8),
           Text(
-            tf(context, '{p0}월 수업분 · 지급일 {p1}. 월마감은 말일입니다. 1일부터 말일까지 별점이 끝난 확정 수업이 이 지급분입니다. 말일 이후 별점은 마감 후로 남고, 별점이 끝난 달의 다음 10일에 지급합니다. 수업 {p2}분 · 회차 수당은 강사마다 다르고, 없으면 {p3}입니다. 지급 완료는 횟수와 금액만 남기며 통장 이체는 없습니다.', {
+            tf(context, '{p0}월 수업분 · 지급일 {p1}. 월마감은 말일입니다. 1일부터 말일까지 별점이 끝난 확정 수업이 이 지급분입니다. 말일 이후 별점은 마감 후로 남고, 별점이 끝난 달의 다음 10일에 지급합니다. 완료 수업은 시간에 따라 책정합니다. 기본은 20분 {p2} · 30분 {p3}이며, 강사마다 다를 수 있습니다. 지급 완료는 횟수와 금액만 남기며 통장 이체는 없습니다.', {
               'p0': _month.month,
               'p1': due,
-              'p2': EnrollmentService.lessonMinutes,
-              'p3': _formatWon(EnrollmentService.lessonPayWon),
+              'p2': _formatWon(EnrollmentService.lessonPayWon),
+              'p3': _formatWon(EnrollmentService.lessonPay30Won),
             }),
             style: TextStyle(
                 fontFamily: "NotoSansKR", fontSize: 13, color: Palette.grey600),
@@ -787,9 +787,10 @@ class _TeacherPayrollPaneState extends State<_TeacherPayrollPane> {
             ),
             const SizedBox(height: 8),
             Text(
-              tf(context, '회차 수당 {p0} · 지급일 {p1}', {
+              tf(context, '수당 20분 {p0} · 30분 {p1} · 지급일 {p2}', {
                 'p0': _formatWon(payroll.lessonFeeWon),
-                'p1': payroll.dueLabel(english: english),
+                'p1': _formatWon(payroll.lessonFee30Won),
+                'p2': payroll.dueLabel(english: english),
               }),
               style: TextStyle(
                   fontFamily: "NotoSansKR",

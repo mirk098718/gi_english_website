@@ -150,7 +150,7 @@ class LessonRatingService {
     final at = EnrollmentService.bookingDateTime(booking.date, booking.time);
     final clock = now ?? DateTime.now();
     if (at == null) return booking.isConfirmed;
-    return clock.isAfter(at.add(Duration(minutes: EnrollmentService.lessonMinutes)));
+    return clock.isAfter(at.add(Duration(minutes: booking.lessonMinutes)));
   }
 
   /// 수업 수당에 넣는 수업: 피드백+별점이 끝났거나, 예전 수업(평가 문서 없음)은 시간 경과.
@@ -182,7 +182,8 @@ class LessonRatingService {
     required String teacherUid,
     required List<LessonRating> ratings,
     DateTime? now,
-    int? lessonFeeWon,
+    TeacherFeeSchedule? fees,
+    @Deprecated('Use fees') int? lessonFeeWon,
   }) {
     final current = now ?? DateTime.now();
     var ratedCount = 0;
@@ -209,7 +210,10 @@ class LessonRatingService {
       ratedCount: ratedCount,
       starSum: starSum,
       now: current,
-      lessonFeeWon: lessonFeeWon,
+      fees: fees ??
+          (lessonFeeWon == null
+              ? null
+              : TeacherFeeSchedule(fee20Won: lessonFeeWon)),
     );
   }
 
