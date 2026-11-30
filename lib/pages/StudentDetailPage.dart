@@ -501,6 +501,10 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
                 .toList(),
             dense: true,
           ),
+          if (_isOwner) ...[
+            const SizedBox(height: 12),
+            _upcomingRescheduleList(record),
+          ],
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -539,6 +543,195 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
         ],
       ),
     );
+  }
+
+  Widget _upcomingRescheduleList(EnrollmentRecord record) {
+    final today = EnrollmentService.dateOnly(DateTime.now());
+    final upcoming = _bookings
+        .where((item) =>
+            item.userId == record.userId &&
+            item.courseId == record.courseId &&
+            (item.isPending || item.isConfirmed) &&
+            !EnrollmentService.dateOnly(item.date).isBefore(today))
+        .toList()
+      ..sort((a, b) {
+        final byDate = a.date.compareTo(b.date);
+        if (byDate != 0) return byDate;
+        return a.time.compareTo(b.time);
+      });
+    if (upcoming.isEmpty) return const SizedBox.shrink();
+    final shown = upcoming.take(6).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tr(context, '다가오는 수업'),
+          style: TextStyle(
+            fontFamily: 'NotoSansKR',
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: Palette.grey700,
+          ),
+        ),
+        const SizedBox(height: 6),
+        ...shown.map((booking) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${EnrollmentService.formatBookingDate(booking.date)} · ${EnrollmentService.formatBookingTime(booking.time)}',
+                    style: TextStyle(
+                      fontFamily: 'NotoSansKR',
+                      fontSize: 12,
+                      color: Palette.grey700,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => _promptOwnerReschedule(booking),
+                  child: Text(
+                    tr(context, '다른 요일·시간으로 변경'),
+                    style: TextStyle(
+                      fontFamily: 'NotoSansKR',
+                      fontSize: 12,
+                      color: Palette.secondaryDark,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Future<void> _promptOwnerReschedule(WeekBooking booking) async {
+    if (!_isOwner) return;
+    DateTime? pickedDate = EnrollmentService.dateOnly(booking.date);
+    String pickedTime = booking.time;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setLocal) {
+            final openTimes =
+                List<String>.from(EnrollmentService.bookingTimeSlots);
+            if (!openTimes.contains(pickedTime) && openTimes.isNotEmpty) {
+              pickedTime = openTimes.first;
+            }
+            return AlertDialog(
+              title: Text(
+                tr(context, '시간 변경'),
+                style: TextStyle(fontFamily: 'Jalnan', fontSize: 16),
+              ),
+              content: SizedBox(
+                width: 400,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tf(context, '지금 {p0} {p1}', {
+                        'p0': EnrollmentService.formatBookingDate(booking.date),
+                        'p1': EnrollmentService.formatBookingTime(booking.time),
+                      }),
+                      style: TextStyle(
+                        fontFamily: 'NotoSansKR',
+                        fontSize: 13,
+                        color: Palette.grey700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      tr(context, '날짜를 바꾸면 다른 요일로도 옮길 수 있습니다.'),
+                      style: TextStyle(
+                        fontFamily: 'NotoSansKR',
+                        fontSize: 12,
+                        color: Palette.grey600,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final next = await showDatePicker(
+                          context: dialogContext,
+                          initialDate: pickedDate!,
+                          firstDate: DateTime.now()
+                              .subtract(const Duration(days: 1)),
+                          lastDate:
+                              DateTime.now().add(const Duration(days: 120)),
+                          helpText: tr(context, '옮길 날짜(요일)'),
+                        );
+                        if (next == null) return;
+                        setLocal(() {
+                          pickedDate = EnrollmentService.dateOnly(next);
+                        });
+                      },
+                      icon: const Icon(Icons.event, size: 18),
+                      label: Text(
+                        EnrollmentService.formatBookingDate(pickedDate!),
+                        style: TextStyle(fontFamily: 'NotoSansKR'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue:
+                          openTimes.contains(pickedTime) ? pickedTime : null,
+                      decoration: InputDecoration(
+                        labelText: tr(context, '새 시간'),
+                        border: const OutlineInputBorder(),
+                      ),
+                      items: openTimes
+                          .map((time) => DropdownMenuItem(
+                                value: time,
+                                child: Text(
+                                  EnrollmentService.formatBookingTime(time),
+                                  style: TextStyle(fontFamily: 'NotoSansKR'),
+                                ),
+                              ))
+                          .toList(),
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setLocal(() => pickedTime = value);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(tr(context, '닫기')),
+                ),
+                ElevatedButton(
+                  onPressed: openTimes.isEmpty
+                      ? null
+                      : () => Navigator.pop(dialogContext, true),
+                  child: Text(tr(context, '시간 바꾸기')),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    if (ok != true || pickedDate == null || !mounted) return;
+    final error = await EnrollmentService.adminRescheduleBooking(
+      current: booking,
+      date: pickedDate!,
+      time: pickedTime,
+    );
+    if (!mounted) return;
+    if (error != null) {
+      _toast(error, error: true);
+      return;
+    }
+    _toast(tr(context, '수업 시간을 바꿨습니다.'));
+    await _load();
   }
 
   Widget _paymentTile(PaymentOrder payment) {

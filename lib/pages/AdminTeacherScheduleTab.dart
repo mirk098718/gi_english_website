@@ -300,22 +300,113 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
     });
   }
 
+  bool _canOfferReschedule(WeekBooking booking) {
+    if (!booking.isPending && !booking.isConfirmed) return false;
+    if (_isOwner) return true;
+    return !widget.schoolOverview;
+  }
+
+  Future<TeacherAvailability> _availabilityForReschedule(
+      WeekBooking booking) async {
+    if (!widget.schoolOverview) return _availability;
+    final teacherUid = booking.teacherId.isNotEmpty
+        ? booking.teacherId
+        : booking.nativeTeacherUid;
+    if (teacherUid.isEmpty) {
+      return TeacherAvailability(teacherUid: '');
+    }
+    return TeacherScheduleService.load(teacherUid);
+  }
+
+  Future<void> _promptOwnerBookingActions(WeekBooking booking) async {
+    final canEnter = booking.isConfirmed && _board.isOnDeck(booking);
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: Text(
+                  tf(context, '{p0} {p1}', {
+                    'p0': EnrollmentService.formatBookingDate(booking.date),
+                    'p1': EnrollmentService.formatBookingTime(booking.time),
+                  }),
+                  style: TextStyle(
+                    fontFamily: 'NotoSansKR',
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                subtitle: Text(
+                  booking.memberName.isNotEmpty
+                      ? booking.memberName
+                      : booking.userId,
+                  style: TextStyle(fontFamily: 'NotoSansKR'),
+                ),
+              ),
+              if (canEnter)
+                ListTile(
+                  leading: Icon(Icons.videocam_outlined),
+                  title: Text(
+                    tr(context, '화상 수업 들어가기'),
+                    style: TextStyle(fontFamily: 'NotoSansKR'),
+                  ),
+                  onTap: () => Navigator.pop(sheetContext, 'enter'),
+                ),
+              if (_canOfferReschedule(booking))
+                ListTile(
+                  leading: Icon(Icons.schedule),
+                  title: Text(
+                    tr(context, '다른 요일·시간으로 변경'),
+                    style: TextStyle(fontFamily: 'NotoSansKR'),
+                  ),
+                  subtitle: Text(
+                    tr(context, '날짜를 고르면 요일이 바뀝니다.'),
+                    style: TextStyle(fontFamily: 'NotoSansKR', fontSize: 12),
+                  ),
+                  onTap: () => Navigator.pop(sheetContext, 'reschedule'),
+                ),
+              ListTile(
+                leading: Icon(Icons.close),
+                title: Text(tr(context, '닫기'),
+                    style: TextStyle(fontFamily: 'NotoSansKR')),
+                onTap: () => Navigator.pop(sheetContext),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (!mounted || action == null) return;
+    if (action == 'enter') {
+      await _openVideoForBooking(booking);
+      return;
+    }
+    if (action == 'reschedule') {
+      await _promptReschedule(booking);
+    }
+  }
+
   Future<void> _promptReschedule(WeekBooking booking) async {
-    if (widget.schoolOverview) return;
+    if (!_canOfferReschedule(booking)) return;
+    final asRequest = !_isOwner;
+    if (asRequest && widget.schoolOverview) return;
     DateTime? pickedDate = EnrollmentService.dateOnly(booking.date);
     String pickedTime = booking.time;
     final reasonCtrl = TextEditingController();
-    final asRequest = !_isOwner;
+    final slotAvailability = await _availabilityForReschedule(booking);
+    if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (context, setLocal) {
             final openTimes = EnrollmentService.bookingTimeSlots.where((time) {
-              if (asRequest && _availability.isClosed(pickedDate!, time)) {
+              if (asRequest && slotAvailability.isClosed(pickedDate!, time)) {
                 return false;
               }
-              if (_availability.isOccupied(pickedDate!, time) &&
+              if (slotAvailability.isOccupied(pickedDate!, time) &&
                   !(EnrollmentService.dateOnly(booking.date) == pickedDate &&
                       booking.time == time)) {
                 return false;
@@ -346,6 +437,17 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
                           fontSize: 13,
                           color: Palette.grey700),
                     ),
+                    if (!asRequest) ...[
+                      SizedBox(height: 8),
+                      Text(
+                        tr(context, '날짜를 바꾸면 다른 요일로도 옮길 수 있습니다.'),
+                        style: TextStyle(
+                            fontFamily: 'NotoSansKR',
+                            fontSize: 12,
+                            color: Palette.grey600,
+                            height: 1.4),
+                      ),
+                    ],
                     if (asRequest) ...[
                       SizedBox(height: 8),
                       Text(
@@ -367,6 +469,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
                               .subtract(const Duration(days: 1)),
                           lastDate:
                               DateTime.now().add(const Duration(days: 120)),
+                          helpText: tr(context, '옮길 날짜(요일)'),
                         );
                         if (next == null) return;
                         setLocal(() {
@@ -645,6 +748,10 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
     if (_saving) return;
     final existing = _bookingAt(date, time);
     if (existing != null) {
+      if (_isOwner && _canOfferReschedule(existing)) {
+        await _promptOwnerBookingActions(existing);
+        return;
+      }
       if (existing.isConfirmed && !_board.isOnDeck(existing)) {
         _toast(tr(context, '이전 회차가 끝나면 이 수업이 열립니다.'), error: true);
         return;
@@ -2804,9 +2911,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
                 );
               },
             ),
-            if (!archive &&
-                (booking.isPending || booking.isConfirmed) &&
-                !widget.schoolOverview) ...[
+            if (!archive && _canOfferReschedule(booking)) ...[
               SizedBox(height: 10),
               if (booking.hasTeacherChangeRequest)
                 Padding(
@@ -2827,7 +2932,8 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
                   onPressed: () => _promptReschedule(booking),
                   icon: Icon(Icons.schedule, size: 16),
                   label: Text(
-                    tr(context, _isOwner ? '시간 변경' : '시간 변경 요청'),
+                    tr(context,
+                        _isOwner ? '다른 요일·시간으로 변경' : '시간 변경 요청'),
                     style: TextStyle(fontFamily: 'NotoSansKR'),
                   ),
                 ),
