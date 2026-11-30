@@ -228,6 +228,24 @@ class _AdminFixedScheduleDialogState extends State<AdminFixedScheduleDialog> {
       });
       return;
     }
+    if (mounted) {
+      final dayNames = _days.toList()..sort();
+      const labels = ['월', '화', '수', '목', '금', '토', '일'];
+      final dayLabel =
+          dayNames.map((d) => tr(context, labels[d - 1])).join('·');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tf(context, '{p0} · {p1} {p2} · 강사 스케줄에 넣었습니다.', {
+              'p0': teacher.name,
+              'p1': dayLabel,
+              'p2': EnrollmentService.formatBookingTime(_time!),
+            }),
+            style: TextStyle(fontFamily: 'NotoSansKR'),
+          ),
+        ),
+      );
+    }
     Navigator.pop(context, true);
   }
 

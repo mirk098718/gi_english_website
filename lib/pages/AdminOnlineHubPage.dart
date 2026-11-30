@@ -961,6 +961,36 @@ class _AdminEnrollmentTabState extends State<AdminEnrollmentTab> {
                   color: record.isPaid ? Palette.success : Palette.danger),
             ),
           ],
+          if (record.course?.fixedSpeakingPrice == true) ...[
+            SizedBox(height: 8),
+            Builder(builder: (context) {
+              final courseBookings = _gateBookings
+                  .where((item) =>
+                      item.userId == record.userId &&
+                      item.courseId == record.courseId)
+                  .toList();
+              final pattern = EnrollmentService.fixedSchedulePatternLabel(
+                enrollment: record,
+                bookings: courseBookings,
+              );
+              final teacher = record.nativeTeacherLabel.trim();
+              final hasPattern = pattern.isNotEmpty;
+              return Text(
+                hasPattern
+                    ? tf(context, '고정 수업 {p0}{p1}', {
+                        'p0': pattern,
+                        'p1': teacher.isNotEmpty ? ' · $teacher' : '',
+                      })
+                    : tr(context, '고정 수업 시간이 아직 없습니다. 아래에서 정해 주세요.'),
+                style: TextStyle(
+                  fontFamily: "NotoSansKR",
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: hasPattern ? Palette.primaryDark : Palette.warning,
+                ),
+              );
+            }),
+          ],
           SizedBox(height: 12),
           StudentLearningProgressPanel(
             enrollments: [record],
@@ -992,7 +1022,20 @@ class _AdminEnrollmentTabState extends State<AdminEnrollmentTab> {
                 OutlinedButton.icon(
                   onPressed: () => _offerFixedSchedule(record),
                   icon: Icon(Icons.schedule, size: 16),
-                  label: Text(tr(context, '수업 시간 정하기'),
+                  label: Text(
+                      tr(
+                          context,
+                          EnrollmentService.fixedSchedulePatternLabel(
+                                    enrollment: record,
+                                    bookings: _gateBookings
+                                        .where((item) =>
+                                            item.userId == record.userId &&
+                                            item.courseId == record.courseId)
+                                        .toList(),
+                                  )
+                                  .isEmpty
+                              ? '수업 시간 정하기'
+                              : '수업 시간 바꾸기'),
                       style: TextStyle(fontFamily: "NotoSansKR", fontSize: 12)),
                 ),
               ElevatedButton.icon(

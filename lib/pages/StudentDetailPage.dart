@@ -491,6 +491,10 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
                     color: Palette.grey500)),
           ],
           const SizedBox(height: 12),
+          if (record.course?.fixedSpeakingPrice == true) ...[
+            _fixedScheduleSummary(record),
+            const SizedBox(height: 12),
+          ],
           StudentLearningProgressPanel(
             enrollments: [record],
             progressByEnrollment: _learning,
@@ -525,7 +529,12 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
                 OutlinedButton.icon(
                   onPressed: () => _offerFixedSchedule(record),
                   icon: const Icon(Icons.schedule, size: 16),
-                  label: Text(tr(context, "수업 시간 정하기"),
+                  label: Text(
+                      tr(
+                          context,
+                          _fixedSchedulePattern(record).isEmpty
+                              ? "수업 시간 정하기"
+                              : "수업 시간 바꾸기"),
                       style: TextStyle(fontFamily: "NotoSansKR", fontSize: 12)),
                 ),
               TextButton(
@@ -541,6 +550,52 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  String _fixedSchedulePattern(EnrollmentRecord record) {
+    return EnrollmentService.fixedSchedulePatternLabel(
+      enrollment: record,
+      bookings: _bookings
+          .where((item) =>
+              item.userId == record.userId &&
+              item.courseId == record.courseId)
+          .toList(),
+    );
+  }
+
+  Widget _fixedScheduleSummary(EnrollmentRecord record) {
+    final pattern = _fixedSchedulePattern(record);
+    final teacher = record.nativeTeacherLabel.trim().isNotEmpty
+        ? record.nativeTeacherLabel.trim()
+        : (_teacherName.isNotEmpty ? _teacherName : '');
+    final hasPattern = pattern.isNotEmpty;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: hasPattern
+            ? Palette.primary.withValues(alpha: 0.08)
+            : Palette.warning.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: hasPattern ? Palette.primary.withValues(alpha: 0.35) : Palette.warning,
+        ),
+      ),
+      child: Text(
+        hasPattern
+            ? tf(context, '고정 수업 {p0}{p1}', {
+                'p0': pattern,
+                'p1': teacher.isNotEmpty ? ' · $teacher' : '',
+              })
+            : tr(context, '고정 수업 시간이 아직 없습니다. 아래에서 정해 주세요.'),
+        style: TextStyle(
+          fontFamily: 'NotoSansKR',
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: hasPattern ? Palette.primaryDark : Palette.warning,
+        ),
       ),
     );
   }

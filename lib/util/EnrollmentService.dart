@@ -3486,9 +3486,10 @@ class EnrollmentService {
 
     await sweepExpiredFixedHolds(teacherUid);
 
-    // 이미 넣어 둔 고정 시간이 있으면(다른 강사 캘린더에 잘못 들어간 경우 포함)
-    // 관리자가 다시 정할 때 지우고 새 강사·시간으로 넣는다.
-    final replaceIds = <String>{};
+    // 기존 확정·대기 예약은 트랜잭션 안에서만 취소한다.
+    // 밖에서 먼저 지우고 생성이 실패하면 스케줄이 비는 상태가 된다.
+    final replaceDocs =
+        <QueryDocumentSnapshot<Map<String, dynamic>>>[];
     try {
       final existing = await _firestore
           .collection('week_bookings')
@@ -3496,43 +3497,16 @@ class EnrollmentService {
           .where('courseId', isEqualTo: courseId)
           .get();
       for (final doc in existing.docs) {
-        final data = doc.data();
-        final status = data['status']?.toString() ?? '';
-        if (status != 'pending' && status != 'confirmed') continue;
-        replaceIds.add(doc.id);
-        final oldTeacher = (data['teacherId']?.toString().trim().isNotEmpty ==
-                true)
-            ? data['teacherId'].toString()
-            : (data['nativeTeacherUid']?.toString() ?? '');
-        final oldTime = data['time']?.toString() ?? '';
-        DateTime? oldDay;
-        final oldDateRaw = data['date'];
-        if (oldDateRaw is Timestamp) oldDay = dateOnly(oldDateRaw.toDate());
-        await doc.reference.set({
-          'status': 'cancelled',
-          'cancelledAt': FieldValue.serverTimestamp(),
-          'cancelledBy': 'admin',
-          'cancelReason': '관리자 고정 시간 재설정',
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
-        if (oldTeacher.isNotEmpty && oldDay != null && oldTime.isNotEmpty) {
-          try {
-            final occ = await TeacherScheduleService.occupiedRef(
-                    oldTeacher, oldDay, oldTime)
-                .get();
-            if (occ.exists &&
-                (occ.data()?['bookingId']?.toString() ?? '') == doc.id) {
-              await occ.reference.delete();
-            }
-          } catch (e) {
-            print('기존 고정 점유 해제 오류: $e');
-          }
+        final status = doc.data()['status']?.toString() ?? '';
+        if (status == 'pending' || status == 'confirmed') {
+          replaceDocs.add(doc);
         }
       }
     } catch (e) {
       print('기존 고정 시간 확인 오류: $e');
       return '기존 수업 시간을 확인하지 못했습니다.';
     }
+    final replaceIds = {for (final doc in replaceDocs) doc.id};
 
     final now = DateTime.now();
     if (startsOn != null &&
@@ -3540,7 +3514,6 @@ class EnrollmentService {
             .isBefore(FixedWeeklySchedule.dateOnly(now))) {
       return '시작일은 오늘 이후로 정해 주세요.';
     }
-    final availability = await TeacherScheduleService.load(teacherUid);
     final lessons = FixedWeeklySchedule.lessons(
       slots: slots,
       weeks: weeks,
@@ -3550,23 +3523,8 @@ class EnrollmentService {
     if (lessons.length != totalSessions) {
       return '수업 시간을 만들지 못했습니다. 요일과 시간을 다시 선택해 주세요.';
     }
-    for (final lesson in lessons) {
-      if (availability.isOccupied(lesson.date, lesson.time)) {
-        // 방금 해제한 칸이 캐시에 남아 있을 수 있어, 점유 문서를 다시 본다.
-        final occ = await TeacherScheduleService.occupiedRef(
-                teacherUid, lesson.date, lesson.time)
-            .get();
-        if (occ.exists) {
-          final bookingId = occ.data()?['bookingId']?.toString() ?? '';
-          if (!replaceIds.contains(bookingId)) {
-            return '${formatBookingDate(lesson.date)} ${formatBookingTime(lesson.time)}은 이미 예약되어 있습니다.';
-          }
-        }
-      }
-    }
 
     DocumentReference<Map<String, dynamic>>? enrollmentRef;
-    var rosterTeacherId = '';
     var enrollmentLessonMinutes = 0;
     try {
       final enrollmentDocs = await _firestore
@@ -3576,15 +3534,13 @@ class EnrollmentService {
       for (final doc in enrollmentDocs.docs) {
         if (doc.data()['courseId']?.toString() != courseId) continue;
         enrollmentRef = doc.reference;
-        rosterTeacherId = doc.data()['teacherId']?.toString() ?? '';
         enrollmentLessonMinutes = _intValue(doc.data()['lessonMinutes']);
         break;
       }
     } catch (e) {
       print('수강 배정 조회 오류: $e');
     }
-    // 관리자가 고른 강사를 담당·수업 강사로 같이 맞춘다.
-    rosterTeacherId = teacherUid;
+    final rosterTeacherId = teacherUid;
     final bookingLessonMinutes = resolveLessonMinutes(
       courseId: course.id,
       enrollmentMinutes:
@@ -3603,13 +3559,44 @@ class EnrollmentService {
           lesson.time,
         ),
     ];
+    final oldOccRefs = <DocumentReference<Map<String, dynamic>>?>[];
+    for (final doc in replaceDocs) {
+      final data = doc.data();
+      final oldTeacher =
+          (data['teacherId']?.toString().trim().isNotEmpty == true)
+              ? data['teacherId'].toString()
+              : (data['nativeTeacherUid']?.toString() ?? '');
+      final oldTime = data['time']?.toString() ?? '';
+      DateTime? oldDay;
+      final oldDateRaw = data['date'];
+      if (oldDateRaw is Timestamp) oldDay = dateOnly(oldDateRaw.toDate());
+      if (oldTeacher.isEmpty || oldDay == null || oldTime.isEmpty) {
+        oldOccRefs.add(null);
+      } else {
+        oldOccRefs.add(
+          TeacherScheduleService.occupiedRef(oldTeacher, oldDay, oldTime),
+        );
+      }
+    }
     final normalizedPhone =
         PhoneUtil.isValid(phone) ? PhoneUtil.normalize(phone) : '';
     final memberRef = _firestore.collection('members').doc(userId);
 
     try {
       await _firestore.runTransaction((transaction) async {
-        // Firestore 트랜잭션은 모든 읽기를 쓰기보다 먼저 해야 한다.
+        // 모든 읽기 → 그다음 쓰기.
+        final replaceSnaps = <DocumentSnapshot<Map<String, dynamic>>>[];
+        for (final doc in replaceDocs) {
+          replaceSnaps.add(await transaction.get(doc.reference));
+        }
+        final oldOccSnaps = <DocumentSnapshot<Map<String, dynamic>>?>[];
+        for (final ref in oldOccRefs) {
+          if (ref == null) {
+            oldOccSnaps.add(null);
+          } else {
+            oldOccSnaps.add(await transaction.get(ref));
+          }
+        }
         final occSnaps = <DocumentSnapshot<Map<String, dynamic>>>[];
         for (final ref in occRefs) {
           occSnaps.add(await transaction.get(ref));
@@ -3619,14 +3606,45 @@ class EnrollmentService {
           enrollmentSnap = await transaction.get(enrollmentRef);
         }
         await transaction.get(memberRef);
+
         for (var i = 0; i < lessons.length; i++) {
-          if (occSnaps[i].exists) {
-            final lesson = lessons[i];
-            throw StateError(
-              '${formatBookingDate(lesson.date)} ${formatBookingTime(lesson.time)}은 이미 예약되어 있습니다.',
-            );
+          if (!occSnaps[i].exists) continue;
+          final bookingId =
+              occSnaps[i].data()?['bookingId']?.toString() ?? '';
+          if (replaceIds.contains(bookingId)) continue;
+          final lesson = lessons[i];
+          throw StateError(
+            '${formatBookingDate(lesson.date)} ${formatBookingTime(lesson.time)}은 이미 예약되어 있습니다.',
+          );
+        }
+
+        for (var i = 0; i < replaceDocs.length; i++) {
+          final snap = replaceSnaps[i];
+          if (!snap.exists) continue;
+          final status = snap.data()?['status']?.toString() ?? '';
+          if (status != 'pending' && status != 'confirmed') continue;
+          transaction.set(
+            snap.reference,
+            {
+              'status': 'cancelled',
+              'cancelledAt': FieldValue.serverTimestamp(),
+              'cancelledBy': 'admin',
+              'cancelReason': '관리자 고정 시간 재설정',
+              'updatedAt': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true),
+          );
+          final oldOcc = oldOccSnaps[i];
+          final oldRef = oldOccRefs[i];
+          if (oldOcc != null &&
+              oldRef != null &&
+              oldOcc.exists &&
+              (oldOcc.data()?['bookingId']?.toString() ?? '') ==
+                  replaceDocs[i].id) {
+            transaction.delete(oldRef);
           }
         }
+
         for (var i = 0; i < lessons.length; i++) {
           final lesson = lessons[i];
           final number = i + 1;
@@ -3700,22 +3718,28 @@ class EnrollmentService {
             },
           );
         }
-        if (enrollmentRef != null && enrollmentSnap != null) {
-          transaction.update(enrollmentRef, {
-            'sessionPlan': [
-              for (var i = 0; i < lessons.length; i++)
-                {
-                  'weekNumber': i + 1,
-                  'date': Timestamp.fromDate(dateOnly(lessons[i].date)),
-                  'time': lessons[i].time,
-                },
-            ],
-            'teacherId': teacherUid,
-            'nativeTeacherId': teacher.id,
-            'nativeTeacherName': teacher.name,
-            'nativeTeacherUid': teacherUid,
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
+        if (enrollmentRef != null &&
+            enrollmentSnap != null &&
+            enrollmentSnap.exists) {
+          transaction.set(
+            enrollmentRef,
+            {
+              'sessionPlan': [
+                for (var i = 0; i < lessons.length; i++)
+                  {
+                    'weekNumber': i + 1,
+                    'date': Timestamp.fromDate(dateOnly(lessons[i].date)),
+                    'time': lessons[i].time,
+                  },
+              ],
+              'teacherId': teacherUid,
+              'nativeTeacherId': teacher.id,
+              'nativeTeacherName': teacher.name,
+              'nativeTeacherUid': teacherUid,
+              'updatedAt': FieldValue.serverTimestamp(),
+            },
+            SetOptions(merge: true),
+          );
         }
         transaction.set(
           memberRef,
@@ -3729,13 +3753,66 @@ class EnrollmentService {
           SetOptions(merge: true),
         );
       });
-      return null;
     } on StateError catch (e) {
       return e.message;
     } catch (e) {
       print('관리자 고정 시간 반영 오류: $e');
       return '수업 시간을 넣지 못했습니다. 다시 선택해 주세요.';
     }
+
+    // 저장 직후 해당 강사 스케줄에 실제로 붙었는지 확인한다.
+    try {
+      final placed = await weekBookingsForTeacher(teacherUid);
+      final mine = placed
+          .where((item) =>
+              item.userId == userId &&
+              item.courseId == courseId &&
+              item.isConfirmed &&
+              item.fixedSchedule)
+          .length;
+      if (mine < totalSessions) {
+        return '저장에 실패했습니다. 강사 스케줄에 시간이 보이지 않습니다. 다시 넣어 주세요.';
+      }
+    } catch (e) {
+      print('고정 시간 저장 확인 오류: $e');
+    }
+    return null;
+  }
+
+  /// 고정 수업의 매주 요일·시각 한 줄. booking 또는 sessionPlan에서 만든다.
+  static String fixedSchedulePatternLabel({
+    EnrollmentRecord? enrollment,
+    List<WeekBooking> bookings = const [],
+  }) {
+    final dates = <DateTime>[];
+    final times = <String>{};
+    for (final booking in bookings) {
+      if (enrollment != null &&
+          (booking.userId != enrollment.userId ||
+              booking.courseId != enrollment.courseId)) {
+        continue;
+      }
+      if (!booking.isPending && !booking.isConfirmed) continue;
+      if (booking.isCancelled) continue;
+      dates.add(dateOnly(booking.date));
+      if (booking.time.trim().isNotEmpty) times.add(booking.time.trim());
+    }
+    if (dates.isEmpty && enrollment != null) {
+      for (final session in enrollment.sessionPlan) {
+        dates.add(dateOnly(session.date));
+        if (session.time.trim().isNotEmpty) times.add(session.time.trim());
+      }
+    }
+    if (dates.isEmpty || times.isEmpty) return '';
+    final weekdays = dates.map((d) => d.weekday).toSet().toList()..sort();
+    const names = ['월', '화', '수', '목', '금', '토', '일'];
+    final dayLabel = weekdays
+        .map((day) => AppLanguage.instance.translate(names[day - 1]))
+        .join('·');
+    final timeLabel = times.length == 1
+        ? formatBookingTime(times.first)
+        : times.map(formatBookingTime).join(', ');
+    return '$dayLabel $timeLabel';
   }
 
   /// 메인 관리자가 확정·대기 예약을 새 날짜·시간으로 옮긴다. 하루 전 제한 없음.
