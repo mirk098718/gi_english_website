@@ -168,6 +168,52 @@ service cloud.firestore {
         && replacedFixedBooking(request.resource.data.replacesBookingId).fixedSchedule == true;
     }
 
+    // 강사 시간 변경 요청을 수강생이 수락해 새 확정 예약을 만든다. 하루 전 제한 없음.
+    function studentCreatesTeacherChangeAcceptance(bookingId) {
+      return isLoggedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'confirmed'
+        && request.resource.data.replacesBookingId is string
+        && request.resource.data.fromTeacherChangeRequestId is string
+        && request.resource.data.fromTeacherChangeRequestId.size() > 0
+        && request.resource.data.teacherId is string
+        && request.resource.data.time is string
+        && request.resource.data.date is timestamp
+        && exists(/databases/$(database)/documents/schedule_change_requests/$(request.resource.data.fromTeacherChangeRequestId))
+        && get(/databases/$(database)/documents/schedule_change_requests/$(request.resource.data.fromTeacherChangeRequestId)).data.status == 'pending'
+        && get(/databases/$(database)/documents/schedule_change_requests/$(request.resource.data.fromTeacherChangeRequestId)).data.studentUid == request.auth.uid
+        && get(/databases/$(database)/documents/schedule_change_requests/$(request.resource.data.fromTeacherChangeRequestId)).data.bookingId == request.resource.data.replacesBookingId
+        && existsAfter(/databases/$(database)/documents/week_bookings/$(request.resource.data.replacesBookingId))
+        && replacedFixedBooking(request.resource.data.replacesBookingId).userId == request.auth.uid
+        && replacedFixedBooking(request.resource.data.replacesBookingId).status == 'cancelled'
+        && replacedFixedBooking(request.resource.data.replacesBookingId).replacedBy == bookingId;
+    }
+
+    function studentCancelsForTeacherChange(bookingId) {
+      return isLoggedIn()
+        && resource.data.userId == request.auth.uid
+        && resource.data.status in ['pending', 'confirmed']
+        && resource.data.teacherChangeRequestId is string
+        && resource.data.teacherChangeRequestId.size() > 0
+        && request.resource.data.status == 'cancelled'
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.replacedBy is string
+        && exists(/databases/$(database)/documents/schedule_change_requests/$(resource.data.teacherChangeRequestId))
+        && get(/databases/$(database)/documents/schedule_change_requests/$(resource.data.teacherChangeRequestId)).data.status == 'pending'
+        && get(/databases/$(database)/documents/schedule_change_requests/$(resource.data.teacherChangeRequestId)).data.studentUid == request.auth.uid;
+    }
+
+    function ownerCreatesRescheduleBooking() {
+      return isOwner()
+        && request.resource.data.status == 'confirmed'
+        && request.resource.data.replacesBookingId is string
+        && request.resource.data.userId is string
+        && request.resource.data.teacherId is string
+        && request.resource.data.time is string
+        && request.resource.data.time.matches('^[0-9]{2}:[0-9]{2}$')
+        && request.resource.data.confirmedBy == '관리자';
+    }
+
     function memberDoc(memberId) {
       return get(/databases/$(database)/documents/members/$(memberId)).data;
     }
@@ -364,7 +410,9 @@ service cloud.firestore {
           && request.resource.data.userId == request.auth.uid
           && request.resource.data.status == 'pending')
         || studentCreatesFixedReplacement(bookingId)
-        || ownerCreatesConfirmedFixedBooking();
+        || studentCreatesTeacherChangeAcceptance(bookingId)
+        || ownerCreatesConfirmedFixedBooking()
+        || ownerCreatesRescheduleBooking();
 
       allow update: if isOwner()
         || (isTeacher() && (
@@ -373,7 +421,36 @@ service cloud.firestore {
         || studentCancelsOwnBooking()
         || studentRetargetsOwnFutureBooking()
         || studentReplacesFixedBooking(bookingId)
+        || studentCancelsForTeacherChange(bookingId)
         || studentReleasesUnpaidFixedHold();
+
+      allow delete: if isOwner();
+    }
+
+    // 강사 → 수강생 시간 변경 요청. 담당 강사 생성, 본인·메인 관리자 읽기/처리.
+    match /schedule_change_requests/{requestId} {
+      allow read: if isOwner()
+        || (isLoggedIn() && resource.data.studentUid == request.auth.uid)
+        || (isTeacher() && resource.data.teacherUid == request.auth.uid);
+
+      allow create: if isTeacher()
+        && request.resource.data.teacherUid == request.auth.uid
+        && request.resource.data.studentUid is string
+        && request.resource.data.bookingId is string
+        && request.resource.data.status == 'pending'
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() > 0
+        && request.resource.data.reason.size() <= 400;
+
+      allow update: if isOwner()
+        || (isLoggedIn()
+          && resource.data.studentUid == request.auth.uid
+          && resource.data.status == 'pending'
+          && request.resource.data.status in ['accepted', 'declined'])
+        || (isTeacher()
+          && resource.data.teacherUid == request.auth.uid
+          && resource.data.status == 'pending'
+          && request.resource.data.status == 'cancelled');
 
       allow delete: if isOwner();
     }

@@ -3675,6 +3675,212 @@ class EnrollmentService {
     }
   }
 
+  /// 메인 관리자가 확정·대기 예약을 새 날짜·시간으로 옮긴다. 하루 전 제한 없음.
+  static Future<String?> adminRescheduleBooking({
+    required WeekBooking current,
+    required DateTime date,
+    required String time,
+  }) async {
+    if (!await AuthService.isAdmin()) {
+      return '메인 관리자만 바로 시간을 바꿀 수 있습니다.';
+    }
+    if (!current.isConfirmed && !current.isPending) {
+      return '확정·대기 중인 수업만 옮길 수 있습니다.';
+    }
+    final day = dateOnly(date);
+    final slot = time.trim();
+    if (!bookingTimeSlots.contains(slot)) {
+      return '선택할 수 없는 시간입니다.';
+    }
+    if (dateOnly(current.date) == day && current.time == slot) {
+      return '같은 시간입니다. 다른 시간을 선택해 주세요.';
+    }
+    final teacherUid = current.teacherId.isNotEmpty
+        ? current.teacherId
+        : current.nativeTeacherUid;
+    if (teacherUid.isEmpty) return '강사 정보가 없습니다.';
+    try {
+      return await _relocateBooking(
+        current: current,
+        day: day,
+        time: slot,
+        teacherUid: teacherUid,
+        confirmedBy: '관리자',
+        cancelledBy: 'admin',
+        allowClosedSlot: true,
+        clearTeacherChangeProposal: true,
+      );
+    } on StateError catch (e) {
+      return e.message;
+    } catch (e) {
+      print('관리자 시간 변경 오류: $e');
+      return '수업 시간을 바꾸지 못했습니다.';
+    }
+  }
+
+  /// 수강생이 강사 시간 변경 요청의 제안 시간을 수락한다. 하루 전 제한 없음.
+  static Future<String?> applyTeacherScheduleChange({
+    required WeekBooking current,
+    required DateTime toDate,
+    required String toTime,
+    required String requestId,
+  }) async {
+    final user = AuthService.currentUser;
+    if (user == null) return '로그인이 필요합니다.';
+    if (current.userId != user.uid) return '본인 예약만 수락할 수 있습니다.';
+    if (requestId.isEmpty) return '요청 정보가 없습니다.';
+    if ((current.teacherChangeRequestId).isNotEmpty &&
+        current.teacherChangeRequestId != requestId) {
+      return '다른 요청이 이 수업에 연결되어 있습니다.';
+    }
+    final day = dateOnly(toDate);
+    final slot = toTime.trim();
+    final teacherUid = current.teacherId.isNotEmpty
+        ? current.teacherId
+        : current.nativeTeacherUid;
+    if (teacherUid.isEmpty) return '강사 정보가 없습니다.';
+    try {
+      return await _relocateBooking(
+        current: current,
+        day: day,
+        time: slot,
+        teacherUid: teacherUid,
+        confirmedBy: '강사요청수락',
+        cancelledBy: 'student',
+        allowClosedSlot: false,
+        clearTeacherChangeProposal: true,
+        teacherChangeRequestId: requestId,
+      );
+    } on StateError catch (e) {
+      return e.message;
+    } catch (e) {
+      print('강사 요청 수락 오류: $e');
+      return '시간 변경을 반영하지 못했습니다.';
+    }
+  }
+
+  static Future<String?> _relocateBooking({
+    required WeekBooking current,
+    required DateTime day,
+    required String time,
+    required String teacherUid,
+    required String confirmedBy,
+    required String cancelledBy,
+    required bool allowClosedSlot,
+    required bool clearTeacherChangeProposal,
+    String teacherChangeRequestId = '',
+  }) async {
+    final currentRef = _firestore.collection('week_bookings').doc(current.id);
+    final bookingRef = _firestore.collection('week_bookings').doc();
+    await _firestore.runTransaction((transaction) async {
+      final snap = await transaction.get(currentRef);
+      if (!snap.exists) throw StateError('예약을 찾을 수 없습니다.');
+      final data = snap.data() ?? {};
+      final status = data['status']?.toString() ?? '';
+      if (status != 'confirmed' && status != 'pending') {
+        throw StateError('이미 끝난 수업은 옮길 수 없습니다.');
+      }
+      final newOcc = TeacherScheduleService.occupiedRef(teacherUid, day, time);
+      final occ = await transaction.get(newOcc);
+      if (occ.exists) {
+        throw StateError('이미 예약된 시간입니다. 다른 시간을 선택해 주세요.');
+      }
+      if (!allowClosedSlot) {
+        final closedRef = _firestore
+            .collection('teacher_closed_slots')
+            .doc(TeacherScheduleService.docId(teacherUid, day, time));
+        final closed = await transaction.get(closedRef);
+        if (closed.exists) {
+          throw StateError('선생님이 닫아 둔 시간입니다. 다른 시간을 선택해 주세요.');
+        }
+      }
+      final oldTeacher = data['teacherId']?.toString() ??
+          data['nativeTeacherUid']?.toString() ??
+          '';
+      final oldTime = data['time']?.toString() ?? '';
+      DateTime? oldDay;
+      final oldDateRaw = data['date'];
+      if (oldDateRaw is Timestamp) oldDay = dateOnly(oldDateRaw.toDate());
+      DocumentReference<Map<String, dynamic>>? oldOccRef;
+      DocumentSnapshot<Map<String, dynamic>>? oldOcc;
+      if (oldTeacher.isNotEmpty && oldDay != null && oldTime.isNotEmpty) {
+        oldOccRef =
+            TeacherScheduleService.occupiedRef(oldTeacher, oldDay, oldTime);
+        oldOcc = await transaction.get(oldOccRef);
+      }
+      final scheduled = bookingDateTime(day, time);
+      final payload = <String, dynamic>{
+        'userId': data['userId']?.toString() ?? current.userId,
+        'memberName': data['memberName']?.toString() ?? current.memberName,
+        'email': data['email']?.toString() ?? current.email,
+        'phone': data['phone']?.toString() ?? current.phone,
+        'courseId': data['courseId']?.toString() ?? current.courseId,
+        'weekId': data['weekId']?.toString() ?? current.weekId,
+        'weekNumber': data['weekNumber'] ?? current.weekNumber,
+        'weekTitle': data['weekTitle']?.toString() ?? current.weekTitle,
+        'date': Timestamp.fromDate(day),
+        'time': time,
+        'dateKey': TeacherScheduleService.dateKey(day),
+        if (scheduled != null) 'scheduledAt': Timestamp.fromDate(scheduled),
+        'lessonMinutes': current.lessonMinutes,
+        'status': 'confirmed',
+        'teacherId': teacherUid,
+        'nativeTeacherId':
+            data['nativeTeacherId']?.toString() ?? current.nativeTeacherId,
+        'nativeTeacherName': data['nativeTeacherName']?.toString() ??
+            current.nativeTeacherName,
+        'nativeTeacherUid': teacherUid,
+        'assignedTeacherUid': data['assignedTeacherUid']?.toString() ??
+            current.assignedTeacherUid,
+        'assignedTeacherName': data['assignedTeacherName']?.toString() ??
+            current.assignedTeacherName,
+        'isSubstitute': data['isSubstitute'] == true,
+        'fixedSchedule': data['fixedSchedule'] == true,
+        'orderId': data['orderId']?.toString() ?? current.orderId,
+        'rosterTeacherId':
+            data['rosterTeacherId']?.toString() ?? current.rosterTeacherId,
+        'replacesBookingId': currentRef.id,
+        if (teacherChangeRequestId.isNotEmpty)
+          'fromTeacherChangeRequestId': teacherChangeRequestId,
+        'confirmedAt': FieldValue.serverTimestamp(),
+        'confirmedBy': confirmedBy,
+        'createdAt': FieldValue.serverTimestamp(),
+      };
+      transaction.set(bookingRef, payload);
+      final cancelUpdate = <String, dynamic>{
+        'status': 'cancelled',
+        'cancelledAt': FieldValue.serverTimestamp(),
+        'cancelledBy': cancelledBy,
+        'updatedAt': FieldValue.serverTimestamp(),
+        'replacedBy': bookingRef.id,
+      };
+      if (clearTeacherChangeProposal) {
+        cancelUpdate['teacherChangeRequestId'] = FieldValue.delete();
+        cancelUpdate['teacherChangeProposedDate'] = FieldValue.delete();
+        cancelUpdate['teacherChangeProposedTime'] = FieldValue.delete();
+        cancelUpdate['teacherChangeReason'] = FieldValue.delete();
+      }
+      transaction.update(currentRef, cancelUpdate);
+      if (oldOccRef != null && oldOcc != null && oldOcc.exists) {
+        final occBooking = oldOcc.data()?['bookingId']?.toString() ?? '';
+        if (occBooking.isEmpty || occBooking == currentRef.id) {
+          transaction.delete(oldOccRef);
+        }
+      }
+      transaction.set(
+        newOcc,
+        TeacherScheduleService.occupiedPayload(
+          teacherUid: teacherUid,
+          date: day,
+          time: time,
+          bookingId: bookingRef.id,
+          userId: data['userId']?.toString() ?? current.userId,
+        ),
+      );
+    });
+    return null;
+  }
+
   /// 하루 전 변경은 그 회차만 옮긴다.
   /// 고정 시각이 아니어도 되고, 그 선생님 스케줄에 남은 시간이면 요일과 시각을 가리지 않는다.
   /// 대체 시간을 고르지 않으면 취소되지 않는다.
@@ -4789,6 +4995,9 @@ class WeekBooking {
   final String rosterTeacherId;
   /// Firestore에 저장된 수업 분. 없으면 과정 기본으로 해석한다.
   final int? storedLessonMinutes;
+  final String teacherChangeRequestId;
+  final String teacherChangeProposedTime;
+  final String teacherChangeReason;
 
   WeekBooking({
     required this.id,
@@ -4818,9 +5027,14 @@ class WeekBooking {
     this.orderId = '',
     this.rosterTeacherId = '',
     this.storedLessonMinutes,
+    this.teacherChangeRequestId = '',
+    this.teacherChangeProposedTime = '',
+    this.teacherChangeReason = '',
   });
 
   bool get isJunior => EnrollmentService.isJuniorCourse(courseId);
+
+  bool get hasTeacherChangeRequest => teacherChangeRequestId.isNotEmpty;
 
   int get lessonMinutes => EnrollmentService.resolveLessonMinutes(
         courseId: courseId,
@@ -4899,6 +5113,11 @@ class WeekBooking {
         if (raw is num && raw > 0) return raw.round();
         return int.tryParse('${raw ?? ''}'.trim());
       }(),
+      teacherChangeRequestId:
+          data['teacherChangeRequestId']?.toString() ?? '',
+      teacherChangeProposedTime:
+          data['teacherChangeProposedTime']?.toString() ?? '',
+      teacherChangeReason: data['teacherChangeReason']?.toString() ?? '',
     );
   }
 }

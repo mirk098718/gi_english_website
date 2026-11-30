@@ -17,6 +17,7 @@ import 'package:gi_english_website/util/AuthService.dart';
 import 'package:gi_english_website/util/EnrollmentService.dart';
 import 'package:gi_english_website/util/LessonFeedbackService.dart';
 import 'package:gi_english_website/util/LessonRatingService.dart';
+import 'package:gi_english_website/util/ScheduleChangeRequestService.dart';
 import 'package:gi_english_website/util/SessionGate.dart';
 import 'package:gi_english_website/util/Palette.dart';
 import 'package:gi_english_website/util/PhoneUtil.dart';
@@ -3070,6 +3071,7 @@ class _AdminTeacherTabState extends State<AdminTeacherTab> {
   List<Map<String, dynamic>> _members = [];
   List<WeekBooking> _bookings = [];
   List<LessonRating> _ratings = [];
+  Map<String, int> _changeRequestCounts = {};
   bool _loading = true;
 
   @override
@@ -3086,12 +3088,25 @@ class _AdminTeacherTabState extends State<AdminTeacherTab> {
     final members = await AuthService.listMembers();
     final bookings = await EnrollmentService.staffWeekBookings(mineOnly: false);
     final ratings = await LessonRatingService.listAll();
+    final now = DateTime.now();
+    final changeCounts = <String, int>{};
+    for (final teacher in teachers) {
+      final uid = teacher['uid']?.toString() ?? '';
+      if (uid.isEmpty) continue;
+      changeCounts[uid] =
+          await ScheduleChangeRequestService.countForTeacherMonth(
+        teacherUid: uid,
+        year: now.year,
+        month: now.month,
+      );
+    }
     if (!mounted) return;
     setState(() {
       _teachers = teachers;
       _members = members;
       _bookings = bookings;
       _ratings = ratings;
+      _changeRequestCounts = changeCounts;
       _loading = false;
     });
   }
@@ -3570,6 +3585,9 @@ class _AdminTeacherTabState extends State<AdminTeacherTab> {
                             isOwnerTeacher
                                 ? tf(context, '{p0} · 담당 {p1}명', {'p0': TeacherBookingOffer.label(bookingOffer), 'p1': assignedCount}): tf(context, '{p0} · {p1} · 담당 {p2}명', {'p0': active ? tr(context, '활성'): tr(context, '비활성'), 'p1': TeacherBookingOffer.label(bookingOffer), 'p2': assignedCount}),
                             tf(context, '이번달 진행 {p0}회 · 취소 {p1}회 · 대기 {p2}건', {'p0': stats.completedCount, 'p1': stats.cancelledCount, 'p2': pending}),
+                            tf(context, '이번달 시간변경 요청 {p0}회', {
+                              'p0': _changeRequestCounts[uid] ?? 0,
+                            }),
                             if (stats.awaitingCount > 0)
                               tf(context, '평가대기 {p0}건', {'p0': stats.awaitingCount}),
                             stats.incomeLabel,

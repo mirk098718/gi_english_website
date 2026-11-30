@@ -2187,22 +2187,34 @@ class AuthService {
     }
   }
 
+  /// 메인 관리자 uid. 알림·배정에 쓴다.
+  static Future<String> resolveOwnerUid() async {
+    if ((currentUser?.email ?? '').toLowerCase() == ownerEmail) {
+      return currentUser!.uid;
+    }
+    try {
+      final byEmail = await _firestore
+          .collection('admins')
+          .where('email', isEqualTo: ownerEmail)
+          .limit(1)
+          .get();
+      if (byEmail.docs.isNotEmpty) return byEmail.docs.first.id;
+      final byRole = await _firestore
+          .collection('admins')
+          .where('role', isEqualTo: 'owner')
+          .limit(1)
+          .get();
+      if (byRole.docs.isNotEmpty) return byRole.docs.first.id;
+    } catch (e) {
+      print('메인 관리자 uid 조회 오류: $e');
+    }
+    return '';
+  }
+
   /// 메인 관리자를 모든 회원·수강·예약의 담당 원어민으로 연결한다.
   static Future<String?> assignOwnerNativeTeacherToAllStudents() async {
     try {
-      String ownerUid = '';
-      if ((currentUser?.email ?? '').toLowerCase() == ownerEmail) {
-        ownerUid = currentUser!.uid;
-      } else {
-        final byEmail = await _firestore
-            .collection('admins')
-            .where('email', isEqualTo: ownerEmail)
-            .limit(1)
-            .get();
-        if (byEmail.docs.isNotEmpty) {
-          ownerUid = byEmail.docs.first.id;
-        }
-      }
+      final ownerUid = await resolveOwnerUid();
       if (ownerUid.isEmpty) {
         return '메인 관리자 계정을 찾을 수 없습니다. 관리자 이메일로 로그인해 주세요.';
       }

@@ -3,6 +3,7 @@ import 'package:gi_english_website/util/AppLanguage.dart';
 import 'package:gi_english_website/util/AuthService.dart';
 import 'package:gi_english_website/util/NotificationService.dart';
 import 'package:gi_english_website/util/Palette.dart';
+import 'package:gi_english_website/util/ScheduleChangeRequestService.dart';
 import 'package:gi_english_website/util/SiteAlertCenter.dart';
 
 /// 오른쪽 위 종. 안 읽은 알림이 있으면 빨간 점과 흔들림, 새 알림은 소리.
@@ -90,6 +91,18 @@ class _NotificationBellButtonState extends State<NotificationBellButton>
     var sending = false;
     final canReply =
         item.isDirectMessage && item.senderId.trim().isNotEmpty;
+    final isScheduleChange =
+        item.type == ScheduleChangeRequestService.notificationType;
+    ScheduleChangeRequest? changeRequest;
+    if (isScheduleChange && item.bookingId.isNotEmpty) {
+      final pending = await ScheduleChangeRequestService.pendingByBookingIds(
+          [item.bookingId]);
+      changeRequest = pending[item.bookingId];
+    }
+    if (!mounted) return;
+    final canAcceptChange = changeRequest != null &&
+        changeRequest.isPending &&
+        AuthService.currentUser?.uid == changeRequest.studentUid;
 
     await showDialog<void>(
       context: context,
@@ -183,6 +196,88 @@ class _NotificationBellButtonState extends State<NotificationBellButton>
                       style: TextStyle(
                           fontFamily: 'NotoSansKR', color: Palette.danger)),
                 ),
+                if (canAcceptChange) ...[
+                  TextButton(
+                    onPressed: sending
+                        ? null
+                        : () async {
+                            setLocal(() => sending = true);
+                            final error =
+                                await ScheduleChangeRequestService.decline(
+                              requestId: changeRequest!.id,
+                              byRole: 'student',
+                            );
+                            if (!dialogContext.mounted) return;
+                            if (error != null) {
+                              setLocal(() => sending = false);
+                              ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                SnackBar(
+                                  content: Text(tr(dialogContext, error),
+                                      style: const TextStyle(
+                                          fontFamily: 'NotoSansKR')),
+                                  backgroundColor: Palette.danger,
+                                ),
+                              );
+                              return;
+                            }
+                            Navigator.pop(dialogContext);
+                          },
+                    child: Text(tr(context, '거절'),
+                        style: TextStyle(
+                            fontFamily: 'NotoSansKR', color: Palette.danger)),
+                  ),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Palette.secondaryDark,
+                      foregroundColor: Palette.white,
+                    ),
+                    onPressed: sending
+                        ? null
+                        : () async {
+                            setLocal(() => sending = true);
+                            final error =
+                                await ScheduleChangeRequestService.acceptAsStudent(
+                              changeRequest!.id,
+                            );
+                            if (!dialogContext.mounted) return;
+                            if (error != null) {
+                              setLocal(() => sending = false);
+                              ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                SnackBar(
+                                  content: Text(tr(dialogContext, error),
+                                      style: const TextStyle(
+                                          fontFamily: 'NotoSansKR')),
+                                  backgroundColor: Palette.danger,
+                                ),
+                              );
+                              return;
+                            }
+                            Navigator.pop(dialogContext);
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(this.context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  tr(this.context, '제안하신 시간으로 바꿨습니다.'),
+                                  style: const TextStyle(
+                                      fontFamily: 'NotoSansKR'),
+                                ),
+                                backgroundColor: Palette.success,
+                              ),
+                            );
+                          },
+                    child: sending
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Palette.white,
+                            ),
+                          )
+                        : Text(tr(context, '수락'),
+                            style: const TextStyle(fontFamily: 'Jalnan')),
+                  ),
+                ],
                 if (canReply)
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(

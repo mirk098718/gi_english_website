@@ -14,6 +14,7 @@ import 'package:gi_english_website/util/LessonFeedbackService.dart';
 import 'package:gi_english_website/util/LessonRatingService.dart';
 import 'package:gi_english_website/util/NotificationService.dart';
 import 'package:gi_english_website/util/Palette.dart';
+import 'package:gi_english_website/util/ScheduleChangeRequestService.dart';
 import 'package:gi_english_website/util/ScheduleZone.dart';
 import 'package:gi_english_website/util/PhoneUtil.dart';
 import 'package:gi_english_website/util/TeacherPayroll.dart';
@@ -202,6 +203,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
   TeacherClassBands _bands = TeacherClassBands.empty;
   bool _savingBands = false;
   String _zoneId = ScheduleZone.koreaId;
+  bool _isOwner = false;
 
   @override
   void initState() {
@@ -211,6 +213,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
 
   Future<void> _refresh() async {
     setState(() => _loading = true);
+    final isOwner = await AuthService.isAdmin();
     final uid = widget.teacherUid.isNotEmpty
         ? widget.teacherUid
         : await AuthService.currentStaffUid();
@@ -246,6 +249,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
       }
       if (!mounted) return;
       setState(() {
+        _isOwner = isOwner;
         _teacherUid = uid;
         _availability = availability;
         _bands = availability.classBands;
@@ -277,6 +281,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
         : await LessonMaterialService.listForTeacher(uid);
     if (!mounted) return;
     setState(() {
+      _isOwner = isOwner;
       _teacherUid = uid;
       _availability = availability;
       _bands = availability.classBands;
@@ -293,6 +298,172 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
       _notifications = notifications.where((item) => !item.read).toList();
       _loading = false;
     });
+  }
+
+  Future<void> _promptReschedule(WeekBooking booking) async {
+    if (widget.schoolOverview) return;
+    DateTime? pickedDate = EnrollmentService.dateOnly(booking.date);
+    String pickedTime = booking.time;
+    final reasonCtrl = TextEditingController();
+    final asRequest = !_isOwner;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setLocal) {
+            final openTimes = EnrollmentService.bookingTimeSlots.where((time) {
+              if (asRequest && _availability.isClosed(pickedDate!, time)) {
+                return false;
+              }
+              if (_availability.isOccupied(pickedDate!, time) &&
+                  !(EnrollmentService.dateOnly(booking.date) == pickedDate &&
+                      booking.time == time)) {
+                return false;
+              }
+              return true;
+            }).toList();
+            if (openTimes.isNotEmpty && !openTimes.contains(pickedTime)) {
+              pickedTime = openTimes.first;
+            }
+            return AlertDialog(
+              title: Text(
+                tr(context, asRequest ? '시간 변경 요청' : '시간 변경'),
+                style: TextStyle(fontFamily: 'Jalnan', fontSize: 16),
+              ),
+              content: SizedBox(
+                width: 400,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tf(context, '지금 {p0} {p1}', {
+                        'p0': EnrollmentService.formatBookingDate(booking.date),
+                        'p1': EnrollmentService.formatBookingTime(booking.time),
+                      }),
+                      style: TextStyle(
+                          fontFamily: 'NotoSansKR',
+                          fontSize: 13,
+                          color: Palette.grey700),
+                    ),
+                    if (asRequest) ...[
+                      SizedBox(height: 8),
+                      Text(
+                        tr(context, '되도록 미리 불가 시간을 닫아 두세요. 요청은 꼭 필요할 때만 보냅니다. 수강생과 메인 관리자에게 알림이 갑니다.'),
+                        style: TextStyle(
+                            fontFamily: 'NotoSansKR',
+                            fontSize: 12,
+                            color: Palette.grey600,
+                            height: 1.4),
+                      ),
+                    ],
+                    SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final next = await showDatePicker(
+                          context: dialogContext,
+                          initialDate: pickedDate!,
+                          firstDate: DateTime.now()
+                              .subtract(const Duration(days: 1)),
+                          lastDate:
+                              DateTime.now().add(const Duration(days: 120)),
+                        );
+                        if (next == null) return;
+                        setLocal(() {
+                          pickedDate = EnrollmentService.dateOnly(next);
+                        });
+                      },
+                      icon: Icon(Icons.event, size: 18),
+                      label: Text(
+                        EnrollmentService.formatBookingDate(pickedDate!),
+                        style: TextStyle(fontFamily: 'NotoSansKR'),
+                      ),
+                    ),
+                    SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue:
+                          openTimes.contains(pickedTime) ? pickedTime : null,
+                      decoration: InputDecoration(
+                        labelText: tr(context, '새 시간'),
+                        border: OutlineInputBorder(),
+                      ),
+                      items: openTimes
+                          .map((time) => DropdownMenuItem(
+                                value: time,
+                                child: Text(
+                                  EnrollmentService.formatBookingTime(time),
+                                  style: TextStyle(fontFamily: 'NotoSansKR'),
+                                ),
+                              ))
+                          .toList(),
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setLocal(() => pickedTime = value);
+                      },
+                    ),
+                    if (asRequest) ...[
+                      SizedBox(height: 12),
+                      TextField(
+                        controller: reasonCtrl,
+                        maxLines: 4,
+                        maxLength: ScheduleChangeRequestService.maxReasonLength,
+                        decoration: InputDecoration(
+                          labelText: tr(context, '변경 사유'),
+                          hintText: tr(context, '수강생에게 보낼 사유를 적어 주세요.'),
+                          border: OutlineInputBorder(),
+                        ),
+                        style: TextStyle(fontFamily: 'NotoSansKR'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: Text(tr(context, '닫기')),
+                ),
+                ElevatedButton(
+                  onPressed: openTimes.isEmpty
+                      ? null
+                      : () => Navigator.pop(dialogContext, true),
+                  child: Text(tr(context, asRequest ? '요청 보내기' : '시간 바꾸기')),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    final reason = reasonCtrl.text;
+    reasonCtrl.dispose();
+    if (ok != true || pickedDate == null) return;
+    String? error;
+    if (asRequest) {
+      error = await ScheduleChangeRequestService.createTeacherRequest(
+        booking: booking,
+        toDate: pickedDate!,
+        toTime: pickedTime,
+        reason: reason,
+      );
+    } else {
+      error = await EnrollmentService.adminRescheduleBooking(
+        current: booking,
+        date: pickedDate!,
+        time: pickedTime,
+      );
+      final requestId = booking.teacherChangeRequestId;
+      if (error == null && requestId.isNotEmpty) {
+        await ScheduleChangeRequestService.markApplied(requestId);
+      }
+    }
+    if (!mounted) return;
+    if (error != null) {
+      _toast(error, error: true);
+      return;
+    }
+    _toast(tr(context, asRequest ? '시간 변경 요청을 보냈습니다.' : '수업 시간을 바꿨습니다.'));
+    await _refresh();
   }
 
   EnrollmentRecord? _enrollmentFor(WeekBooking booking) {
@@ -2034,7 +2205,9 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
           : Palette.warning.withValues(alpha: 0.16);
       border = guest ? Palette.accent : Palette.warning;
       textColor = guest ? Palette.accent : Palette.warning;
-      label = guest ? tr(context, '타·대기'): booking.calendarLabel;
+      label = booking.hasTeacherChangeRequest
+          ? tr(context, '강사요청\n시간변경')
+          : (guest ? tr(context, '타·대기') : booking.calendarLabel);
     } else if (booking != null && slotPast) {
       fill = Palette.grey200;
       border = Palette.grey400;
@@ -2046,18 +2219,38 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
       textColor = Palette.grey500;
       label = '';
     } else if (booking != null && booking.isJunior) {
-      fill = const Color(0xFFFFF1E6);
-      border = const Color(0xFFEA7A1A);
-      textColor = const Color(0xFFC2410C);
-      label = booking.calendarLabel;
+      fill = booking.hasTeacherChangeRequest
+          ? const Color(0xFFFFE4E6)
+          : const Color(0xFFFFF1E6);
+      border = booking.hasTeacherChangeRequest
+          ? Palette.danger
+          : const Color(0xFFEA7A1A);
+      textColor = booking.hasTeacherChangeRequest
+          ? Palette.danger
+          : const Color(0xFFC2410C);
+      label = booking.hasTeacherChangeRequest
+          ? tr(context, '강사요청\n시간변경')
+          : booking.calendarLabel;
     } else if (booking != null) {
       final guest = booking.isGuestFor(_teacherUid);
-      fill = guest
-          ? Palette.accent.withValues(alpha: 0.16)
-          : Palette.primary.withValues(alpha: 0.12);
-      border = guest ? Palette.accent : Palette.primary;
-      textColor = guest ? Palette.accent : Palette.primaryDark;
-      label = booking.calendarLabel;
+      fill = booking.hasTeacherChangeRequest
+          ? Palette.danger.withValues(alpha: 0.12)
+          : guest
+              ? Palette.accent.withValues(alpha: 0.16)
+              : Palette.primary.withValues(alpha: 0.12);
+      border = booking.hasTeacherChangeRequest
+          ? Palette.danger
+          : guest
+              ? Palette.accent
+              : Palette.primary;
+      textColor = booking.hasTeacherChangeRequest
+          ? Palette.danger
+          : guest
+              ? Palette.accent
+              : Palette.primaryDark;
+      label = booking.hasTeacherChangeRequest
+          ? tr(context, '강사요청\n시간변경')
+          : booking.calendarLabel;
     } else if (occupied && _availability.isJunior(date, time)) {
       fill = const Color(0xFFFFF1E6);
       border = const Color(0xFFEA7A1A);
@@ -2611,6 +2804,35 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
                 );
               },
             ),
+            if (!archive &&
+                (booking.isPending || booking.isConfirmed) &&
+                !widget.schoolOverview) ...[
+              SizedBox(height: 10),
+              if (booking.hasTeacherChangeRequest)
+                Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    tr(context, '강사요청으로 시간변경'),
+                    style: TextStyle(
+                      fontFamily: 'NotoSansKR',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Palette.danger,
+                    ),
+                  ),
+                ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: () => _promptReschedule(booking),
+                  icon: Icon(Icons.schedule, size: 16),
+                  label: Text(
+                    tr(context, _isOwner ? '시간 변경' : '시간 변경 요청'),
+                    style: TextStyle(fontFamily: 'NotoSansKR'),
+                  ),
+                ),
+              ),
+            ],
             if (!archive && booking.isPending) ...[
               SizedBox(height: 12),
               Row(
