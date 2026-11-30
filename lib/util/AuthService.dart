@@ -321,12 +321,12 @@ class AuthService {
     if (id.isEmpty) return '';
     final named = teacherNames[id]?.trim() ?? '';
     if (named.isNotEmpty) return named;
-    final nativeUid = member['nativeTeacherUid']?.toString().trim() ?? '';
-    if (nativeUid == id) {
-      final fallback = member['nativeTeacherName']?.toString().trim() ?? '';
-      if (fallback.isNotEmpty) return fallback;
-    }
-    return '';
+    final fallback = member['nativeTeacherName']?.toString().trim() ?? '';
+    if (fallback.isNotEmpty) return fallback;
+    final cached = OnlineNativeTeacher.findAssigned(accountUid: id);
+    final cachedName = cached?.name.trim() ?? '';
+    if (cachedName.isNotEmpty) return cachedName;
+    return id;
   }
 
   /// 수강생이 닉네임·프로필 사진을 저장한다. 로그인 이메일은 바꾸지 않는다.
@@ -507,6 +507,9 @@ class AuthService {
     bool moveConfirmed = false,
   }) async {
     try {
+      if (memberId.trim().isEmpty) {
+        return '회원 정보가 올바르지 않습니다.';
+      }
       if (!await isAdmin()) {
         return '메인 관리자만 강사를 배정할 수 있습니다.';
       }
@@ -598,14 +601,21 @@ class AuthService {
           'nativeTeacherUid': teacherId,
           'assignedTeacherUid': teacherId,
           'assignedTeacherName': name,
+          'rosterTeacherId': teacherId,
           'isSubstitute': false,
         }, SetOptions(merge: true));
-        await _moveOccupiedSlot(
-          data: data,
-          fromUid: oldUid,
-          toUid: teacherId,
-          bookingId: doc.id,
-        );
+        try {
+          await _moveOccupiedSlot(
+            data: data,
+            fromUid: oldUid,
+            toUid: teacherId,
+            bookingId: doc.id,
+            userId: memberId,
+          );
+        } catch (e) {
+          // 회원·수강 배정은 이미 저장됐다. 점유 칸 이동 실패로 전체를 되돌리지 않는다.
+          print('배정 후 점유 칸 이동 오류: $e');
+        }
       }
       return null;
     } catch (e) {

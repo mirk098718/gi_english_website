@@ -224,6 +224,7 @@ class _AdminFixedScheduleDialogState extends State<AdminFixedScheduleDialog> {
                       )
                     else
                       DropdownButtonFormField<OnlineNativeTeacher>(
+                        key: ValueKey('fixed-teacher-${_teacher?.id ?? ''}'),
                         initialValue: _teacher,
                         decoration: InputDecoration(
                           labelText: tr(context, '선생님'),
@@ -233,9 +234,12 @@ class _AdminFixedScheduleDialogState extends State<AdminFixedScheduleDialog> {
                           for (final teacher in _teachers)
                             DropdownMenuItem(
                               value: teacher,
-                              child: Text(teacher.name,
-                                  style:
-                                      TextStyle(fontFamily: "NotoSansKR")),
+                              child: Text(
+                                teacher.name.trim().isNotEmpty
+                                    ? teacher.name
+                                    : teacher.accountUid,
+                                style: TextStyle(fontFamily: "NotoSansKR"),
+                              ),
                             ),
                         ],
                         onChanged: _saving
@@ -284,6 +288,7 @@ class _AdminFixedScheduleDialogState extends State<AdminFixedScheduleDialog> {
                     ),
                     const SizedBox(height: 14),
                     DropdownButtonFormField<String>(
+                      key: ValueKey('fixed-time-${_time ?? 'none'}'),
                       initialValue: _time,
                       decoration: InputDecoration(
                         labelText: tr(context, '시간'),

@@ -245,7 +245,18 @@ class _AdminEnrollmentTabState extends State<AdminEnrollmentTab> {
     }
     final teachers = await AuthService.listTeachers();
     if (!mounted) return;
+    final activeTeachers = teachers
+        .where((t) =>
+            t['isActive'] != false &&
+            (t['uid']?.toString() ?? '').isNotEmpty)
+        .toList();
     String selectedTeacherId = member['teacherId']?.toString() ?? '';
+    final activeIds = {
+      for (final t in activeTeachers) t['uid']?.toString() ?? '',
+    };
+    if (selectedTeacherId.isNotEmpty && !activeIds.contains(selectedTeacherId)) {
+      selectedTeacherId = '';
+    }
     final currentTeacherId = selectedTeacherId;
     var moveConfirmed = false;
     final saved = await showDialog<bool>(
@@ -265,6 +276,7 @@ class _AdminEnrollmentTabState extends State<AdminEnrollmentTab> {
                 ),
                 SizedBox(height: 16),
                 DropdownButtonFormField<String>(
+                  key: ValueKey('hub-assign-teacher-$selectedTeacherId'),
                   initialValue:
                       selectedTeacherId.isEmpty ? '' : selectedTeacherId,
                   decoration: InputDecoration(
@@ -277,16 +289,20 @@ class _AdminEnrollmentTabState extends State<AdminEnrollmentTab> {
                       child: Text(tr(context, '배정 없음'),
                           style: TextStyle(fontFamily: 'NotoSansKR')),
                     ),
-                    ...teachers
-                        .where((t) => t['isActive'] != false)
-                        .map((t) => DropdownMenuItem(
-                              value: t['uid']?.toString() ?? '',
-                              child: Text(
-                                '${t['name'] ?? ''} (${t['email'] ?? ''})',
-                                style: TextStyle(
-                                    fontFamily: 'NotoSansKR', fontSize: 13),
-                              ),
-                            )),
+                    ...activeTeachers.map((t) {
+                      final uid = t['uid']?.toString() ?? '';
+                      final name = (t['name']?.toString() ?? '').trim();
+                      final email = (t['email']?.toString() ?? '').trim();
+                      final label = name.isNotEmpty
+                          ? (email.isNotEmpty ? '$name ($email)' : name)
+                          : (email.isNotEmpty ? email : uid);
+                      return DropdownMenuItem(
+                        value: uid,
+                        child: Text(label,
+                            style: TextStyle(
+                                fontFamily: 'NotoSansKR', fontSize: 13)),
+                      );
+                    }),
                   ],
                   onChanged: (v) =>
                       setDialogState(() => selectedTeacherId = v ?? ''),
@@ -3349,6 +3365,17 @@ class _AdminTeacherTabState extends State<AdminTeacherTab> {
     String selectedTeacherId = member['teacherId']?.toString() ?? '';
     var moveConfirmed = false;
     final currentTeacherId = selectedTeacherId;
+    final activeTeachers = _teachers
+        .where((t) =>
+            t['isActive'] != false &&
+            (t['uid']?.toString() ?? '').isNotEmpty)
+        .toList();
+    final activeIds = {
+      for (final t in activeTeachers) t['uid']?.toString() ?? '',
+    };
+    if (selectedTeacherId.isNotEmpty && !activeIds.contains(selectedTeacherId)) {
+      selectedTeacherId = '';
+    }
 
     final saved = await showDialog<bool>(
       context: context,
@@ -3367,6 +3394,7 @@ class _AdminTeacherTabState extends State<AdminTeacherTab> {
                 ),
                 SizedBox(height: 16),
                 DropdownButtonFormField<String>(
+                  key: ValueKey('teacher-tab-assign-$selectedTeacherId'),
                   initialValue:
                       selectedTeacherId.isEmpty ? '' : selectedTeacherId,
                   decoration: InputDecoration(
@@ -3379,15 +3407,20 @@ class _AdminTeacherTabState extends State<AdminTeacherTab> {
                       child: Text(tr(context, '배정 없음'),
                           style: TextStyle(fontFamily: "NotoSansKR")),
                     ),
-                    ..._teachers
-                        .where((t) => t['isActive'] != false)
-                        .map((t) => DropdownMenuItem(
-                              value: t['uid']?.toString() ?? '',
-                              child: Text(
-                                  '${t['name'] ?? ''} (${t['email'] ?? ''})',
-                                  style: TextStyle(
-                                      fontFamily: "NotoSansKR", fontSize: 13)),
-                            )),
+                    ...activeTeachers.map((t) {
+                      final uid = t['uid']?.toString() ?? '';
+                      final name = (t['name']?.toString() ?? '').trim();
+                      final email = (t['email']?.toString() ?? '').trim();
+                      final label = name.isNotEmpty
+                          ? (email.isNotEmpty ? '$name ($email)' : name)
+                          : (email.isNotEmpty ? email : uid);
+                      return DropdownMenuItem(
+                        value: uid,
+                        child: Text(label,
+                            style: TextStyle(
+                                fontFamily: "NotoSansKR", fontSize: 13)),
+                      );
+                    }),
                   ],
                   onChanged: (v) =>
                       setDialogState(() => selectedTeacherId = v ?? ''),

@@ -3536,7 +3536,8 @@ class EnrollmentService {
     } catch (e) {
       print('수강 배정 조회 오류: $e');
     }
-    if (rosterTeacherId.isEmpty) rosterTeacherId = teacherUid;
+    // 관리자가 고른 강사를 담당·수업 강사로 같이 맞춘다.
+    rosterTeacherId = teacherUid;
     final bookingLessonMinutes = resolveLessonMinutes(
       courseId: course.id,
       enrollmentMinutes:
@@ -3557,13 +3558,20 @@ class EnrollmentService {
     ];
     final normalizedPhone =
         PhoneUtil.isValid(phone) ? PhoneUtil.normalize(phone) : '';
+    final memberRef = _firestore.collection('members').doc(userId);
 
     try {
       await _firestore.runTransaction((transaction) async {
+        // Firestore 트랜잭션은 모든 읽기를 쓰기보다 먼저 해야 한다.
         final occSnaps = <DocumentSnapshot<Map<String, dynamic>>>[];
         for (final ref in occRefs) {
           occSnaps.add(await transaction.get(ref));
         }
+        DocumentSnapshot<Map<String, dynamic>>? enrollmentSnap;
+        if (enrollmentRef != null) {
+          enrollmentSnap = await transaction.get(enrollmentRef);
+        }
+        await transaction.get(memberRef);
         for (var i = 0; i < lessons.length; i++) {
           if (occSnaps[i].exists) {
             final lesson = lessons[i];
@@ -3645,10 +3653,7 @@ class EnrollmentService {
             },
           );
         }
-        if (enrollmentRef != null) {
-          final enrollmentSnap = await transaction.get(enrollmentRef);
-          final existingTeacher =
-              enrollmentSnap.data()?['teacherId']?.toString() ?? '';
+        if (enrollmentRef != null && enrollmentSnap != null) {
           transaction.update(enrollmentRef, {
             'sessionPlan': [
               for (var i = 0; i < lessons.length; i++)
@@ -3658,13 +3663,24 @@ class EnrollmentService {
                   'time': lessons[i].time,
                 },
             ],
+            'teacherId': teacherUid,
             'nativeTeacherId': teacher.id,
             'nativeTeacherName': teacher.name,
             'nativeTeacherUid': teacherUid,
-            if (existingTeacher.isEmpty) 'teacherId': teacherUid,
             'updatedAt': FieldValue.serverTimestamp(),
           });
         }
+        transaction.set(
+          memberRef,
+          {
+            'teacherId': teacherUid,
+            'nativeTeacherId': teacher.id,
+            'nativeTeacherName': teacher.name,
+            'nativeTeacherUid': teacherUid,
+            'updatedAt': FieldValue.serverTimestamp(),
+          },
+          SetOptions(merge: true),
+        );
       });
       return null;
     } on StateError catch (e) {
