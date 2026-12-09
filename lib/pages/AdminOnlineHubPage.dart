@@ -25,6 +25,7 @@ import 'package:gi_english_website/pages/AdminTeacherScheduleTab.dart';
 import 'package:gi_english_website/pages/AdminWeekCurriculumTab.dart';
 import 'package:gi_english_website/pages/AdminMembersHubPage.dart';
 import 'package:gi_english_website/pages/AdminPaymentTab.dart';
+import 'package:gi_english_website/pages/AdminPromoPopupTab.dart';
 import 'package:gi_english_website/pages/StudentDetailPage.dart';
 import 'package:gi_english_website/pages/TeacherRosterPage.dart';
 import 'package:gi_english_website/util/JitsiJoin.dart';
@@ -91,7 +92,7 @@ class _AdminOnlineHubPageState extends State<AdminOnlineHubPage>
 
     _tabController?.dispose();
     _tabController = role == AdminRole.owner
-        ? TabController(length: 5, vsync: this)
+        ? TabController(length: 6, vsync: this)
         : null;
 
     setState(() {
@@ -151,12 +152,13 @@ class _AdminOnlineHubPageState extends State<AdminOnlineHubPage>
                 unselectedLabelColor: Palette.white.withValues(alpha: 0.7),
                 labelStyle: TextStyle(
                     fontFamily: "NotoSansKR", fontWeight: FontWeight.bold),
-                tabs:  [
+                tabs: [
                   Tab(text: tr(context, '회원관리')),
                   Tab(text: tr(context, '결제내역')),
                   Tab(text: tr(context, '강사 관리')),
                   Tab(text: tr(context, '주간 학습')),
                   Tab(text: tr(context, 'Let\'s Talk 신고')),
+                  Tab(text: tr(context, '팝업창 꾸미기')),
                 ],
               )
             : null,
@@ -171,6 +173,7 @@ class _AdminOnlineHubPageState extends State<AdminOnlineHubPage>
                   AdminTeacherTab(),
                   AdminWeekCurriculumTab(),
                   const AdminTalkReportsTab(),
+                  const AdminPromoPopupTab(),
                 ],
               )
             : members,

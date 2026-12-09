@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gi_english_website/class/SitePromoPopup.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
 import 'package:gi_english_website/util/ModernWidgets.dart';
@@ -8,6 +9,7 @@ import 'package:gi_english_website/widget/HomeDailyWordBlock.dart';
 import 'package:gi_english_website/widget/AcademyHomeCards.dart';
 import 'package:gi_english_website/widget/AcademyLmsLinks.dart';
 import 'package:gi_english_website/widget/MobileSchoolLayout.dart';
+import 'package:gi_english_website/widget/SitePromoPopupHost.dart';
 import 'package:gi_english_website/widget/WebSchoolLayout.dart';
 
 class SchoolAboutPage extends StatelessWidget {
@@ -17,10 +19,13 @@ class SchoolAboutPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!useMobileSchoolLayout(context)) {
-      return WebSchoolLayout(content: _desktopScroll(context));
-    }
-    return MobileSchoolLayout(content: _mobileScroll(context));
+    final page = !useMobileSchoolLayout(context)
+        ? WebSchoolLayout(content: _desktopScroll(context))
+        : MobileSchoolLayout(content: _mobileScroll(context));
+    return SitePromoPopupHost(
+      target: SitePromoPopupTarget.academy,
+      child: page,
+    );
   }
 
   Widget _desktopScroll(BuildContext context) {

@@ -10,8 +10,10 @@ import 'package:gi_english_website/widget/HomeDailyWordBlock.dart';
 import 'package:gi_english_website/widget/HomeClassAlertBand.dart';
 import 'package:gi_english_website/widget/HomeTrustBand.dart';
 import 'package:gi_english_website/widget/HomeWeeklyLoopBand.dart';
+import 'package:gi_english_website/class/SitePromoPopup.dart';
 import 'package:gi_english_website/widget/MobileSchoolLayout.dart';
 import 'package:gi_english_website/widget/SiteNav.dart';
+import 'package:gi_english_website/widget/SitePromoPopupHost.dart';
 import 'package:gi_english_website/widget/WebSchoolLayout.dart';
 
 
@@ -36,15 +38,18 @@ class _SchoolMainPageState extends State<SchoolMainPage> {
       returnWidget = mobileUi(context);
     }
 
-    return EasyKeyboardListener(
-      onValue: (String value) {
-        if (value == hiddenMenu) {
-          MenuUtil.pop(context);
-          MenuUtil.go(context, '/admin/legacy-login');
-        }
-      },
-      inputLimit: hiddenMenu.length,
-      child: returnWidget,
+    return SitePromoPopupHost(
+      target: SitePromoPopupTarget.online,
+      child: EasyKeyboardListener(
+        onValue: (String value) {
+          if (value == hiddenMenu) {
+            MenuUtil.pop(context);
+            MenuUtil.go(context, '/admin/legacy-login');
+          }
+        },
+        inputLimit: hiddenMenu.length,
+        child: returnWidget,
+      ),
     );
   }
 
