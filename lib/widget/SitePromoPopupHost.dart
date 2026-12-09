@@ -132,8 +132,9 @@ class SitePromoPopupDialog extends StatefulWidget {
 }
 
 class _SitePromoPopupDialogState extends State<SitePromoPopupDialog> {
-  static const double _footerEstimate = 168;
-  static const double _maxDialogWidth = 560;
+  /// 체크·닫기 줄. 작게 잡아 이미지에 세로 공간을 더 준다.
+  static const double _footerEstimate = 92;
+  static const double _maxDialogWidth = 720;
 
   bool _neverAgain = false;
   bool _notToday = false;
@@ -195,153 +196,216 @@ class _SitePromoPopupDialogState extends State<SitePromoPopupDialog> {
     await UrlUtil.open(url);
   }
 
+  /// 화면 안에 들어가게만 줄이고, 창 너비는 이미지 너비에 맞춘다.
   Size _imageBox(Size screen) {
-    final maxW = math.min(_maxDialogWidth, screen.width - 32);
-    final maxH = screen.height - 40 - _footerEstimate;
+    final maxW = math.min(_maxDialogWidth, screen.width - 24);
+    final maxH = screen.height - 32 - _footerEstimate;
     final aspect = _aspect ?? (3 / 4);
-    var width = maxW;
-    var height = width / aspect;
-    if (height > maxH) {
-      height = maxH;
-      width = height * aspect;
+    // 세로형 포스터는 높이를 먼저 채운 뒤 너비를 맞춘다.
+    var height = maxH;
+    var width = height * aspect;
+    if (width > maxW) {
+      width = maxW;
+      height = width / aspect;
     }
     return Size(width, height);
+  }
+
+  Widget _footer() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: () {
+                    setState(() {
+                      _neverAgain = !_neverAgain;
+                      if (_neverAgain) _notToday = false;
+                    });
+                  },
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: Checkbox(
+                          value: _neverAgain,
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          onChanged: (v) {
+                            setState(() {
+                              _neverAgain = v ?? false;
+                              if (_neverAgain) _notToday = false;
+                            });
+                          },
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          tr(context, '더이상 보지 않기'),
+                          style: const TextStyle(
+                            fontFamily: 'NotoSansKR',
+                            fontSize: 11,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: InkWell(
+                  onTap: () {
+                    setState(() {
+                      _notToday = !_notToday;
+                      if (_notToday) _neverAgain = false;
+                    });
+                  },
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: Checkbox(
+                          value: _notToday,
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          onChanged: (v) {
+                            setState(() {
+                              _notToday = v ?? false;
+                              if (_notToday) _neverAgain = false;
+                            });
+                          },
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          tr(context, '오늘은 더이상 보지 않기'),
+                          style: const TextStyle(
+                            fontFamily: 'NotoSansKR',
+                            fontSize: 11,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: _close,
+              style: TextButton.styleFrom(
+                foregroundColor: Palette.navy,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                minimumSize: const Size(0, 28),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(
+                tr(context, '닫기'),
+                style: const TextStyle(
+                  fontFamily: 'NotoSansKR',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
     final imageSize = _loading || _bytes == null
-        ? Size(math.min(_maxDialogWidth, screen.width - 32), 220)
+        ? Size(math.min(320.0, screen.width - 24), 200)
         : _imageBox(screen);
 
+    // 창 너비 = 이미지 너비. 가로 흰 여백이 생기지 않게 한다.
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       backgroundColor: Colors.transparent,
       elevation: 0,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: math.min(_maxDialogWidth, screen.width - 32),
-          maxHeight: screen.height - 40,
-        ),
+      child: SizedBox(
+        width: imageSize.width,
         child: Material(
           color: Palette.white,
           clipBehavior: Clip.antiAlias,
-          borderRadius: BorderRadius.circular(14),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_loading)
-                  SizedBox(
-                    width: imageSize.width,
-                    height: 220,
-                    child: const Center(child: CircularProgressIndicator()),
-                  )
-                else if (_bytes == null || _bytes!.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 40,
-                      horizontal: 16,
-                    ),
-                    child: Text(
-                      tr(context, '이미지를 불러오지 못했습니다.'),
-                      style: const TextStyle(fontFamily: 'NotoSansKR'),
-                    ),
-                  )
-                else
-                  Stack(
-                    children: [
-                      GestureDetector(
-                        onTap: widget.popup.hasLink ? _openLink : null,
-                        child: SizedBox(
-                          width: imageSize.width,
-                          height: imageSize.height,
-                          child: Image.memory(
-                            _bytes!,
-                            width: imageSize.width,
-                            height: imageSize.height,
-                            fit: BoxFit.contain,
-                            alignment: Alignment.center,
-                            filterQuality: FilterQuality.high,
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        top: 6,
-                        right: 6,
-                        child: Material(
-                          color: Colors.black.withValues(alpha: 0.45),
-                          shape: const CircleBorder(),
-                          child: IconButton(
-                            tooltip: tr(context, '닫기'),
-                            onPressed: _close,
-                            icon: const Icon(Icons.close, color: Colors.white),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+          borderRadius: BorderRadius.circular(12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_loading)
+                SizedBox(
+                  width: imageSize.width,
+                  height: 200,
+                  child: const Center(child: CircularProgressIndicator()),
+                )
+              else if (_bytes == null || _bytes!.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                  child: Column(
-                    children: [
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        value: _neverAgain,
-                        onChanged: (v) {
-                          setState(() {
-                            _neverAgain = v ?? false;
-                            if (_neverAgain) _notToday = false;
-                          });
-                        },
-                        title: Text(
-                          tr(context, '더이상 보지 않기'),
-                          style: const TextStyle(
-                            fontFamily: 'NotoSansKR',
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                      CheckboxListTile(
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        value: _notToday,
-                        onChanged: _neverAgain
-                            ? null
-                            : (v) => setState(() => _notToday = v ?? false),
-                        title: Text(
-                          tr(context, '오늘은 더이상 보지 않기'),
-                          style: const TextStyle(
-                            fontFamily: 'NotoSansKR',
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(
-                          onPressed: _close,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Palette.navy,
-                            foregroundColor: Palette.white,
-                          ),
-                          child: Text(
-                            tr(context, '닫기'),
-                            style: const TextStyle(fontFamily: 'NotoSansKR'),
-                          ),
-                        ),
-                      ),
-                    ],
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 32,
+                    horizontal: 12,
                   ),
+                  child: Text(
+                    tr(context, '이미지를 불러오지 못했습니다.'),
+                    style: const TextStyle(fontFamily: 'NotoSansKR'),
+                  ),
+                )
+              else
+                Stack(
+                  children: [
+                    GestureDetector(
+                      onTap: widget.popup.hasLink ? _openLink : null,
+                      child: Image.memory(
+                        _bytes!,
+                        width: imageSize.width,
+                        height: imageSize.height,
+                        fit: BoxFit.cover,
+                        alignment: Alignment.topCenter,
+                        filterQuality: FilterQuality.high,
+                      ),
+                    ),
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: Material(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: _close,
+                          child: const Padding(
+                            padding: EdgeInsets.all(4),
+                            child: Icon(
+                              Icons.close,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              _footer(),
+            ],
           ),
         ),
       ),
