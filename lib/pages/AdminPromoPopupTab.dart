@@ -93,11 +93,16 @@ class _PromoEditorCardState extends State<_PromoEditorCard> {
         bytes = await SitePromoPopupService.loadImageBytes(popup.imageRef);
       }
       if (!mounted) return;
+      // 이미지만 있고 표시가 꺼진 채 저장된 경우, 스위치만 켜 두고 저장을 유도한다.
+      final needsEnable = popup.hasImage && !popup.enabled;
       setState(() {
-        _popup = popup;
+        _popup = needsEnable ? popup.copyWith(enabled: true) : popup;
         _linkController.text = popup.linkUrl;
         _previewBytes = bytes;
         _loading = false;
+        _status = needsEnable
+            ? tr(context, '표시가 꺼져 있어 메인에 안 뜨고 있었습니다. 저장을 누르면 메인에 뜹니다.')
+            : null;
       });
     } catch (e) {
       if (!mounted) return;
@@ -132,7 +137,7 @@ class _PromoEditorCardState extends State<_PromoEditorCard> {
       }
       if (!mounted) return;
       setState(() {
-        _popup = _popup.copyWith(imageRef: ref);
+        _popup = _popup.copyWith(imageRef: ref, enabled: true);
         _previewBytes = bytes;
         _uploading = false;
         _status = tr(context, '이미지를 올렸습니다. 저장을 눌러 반영하세요.');
@@ -164,18 +169,22 @@ class _PromoEditorCardState extends State<_PromoEditorCard> {
       _status = null;
     });
     try {
-      final next = _popup.copyWith(
+      final hasImage = _popup.hasImage;
+      // 이미지가 있으면 저장 시 메인에 띄운다. 끄려면 표시 스위치를 끈 뒤 저장.
+      final payload = _popup.copyWith(
         linkUrl: _linkController.text.trim(),
-        enabled: _popup.enabled && _popup.hasImage,
+        enabled: hasImage ? _popup.enabled : false,
       );
-      await SitePromoPopupService.save(next);
+      await SitePromoPopupService.save(payload);
       final saved = await SitePromoPopupService.load(widget.target);
       if (!mounted) return;
       setState(() {
         _popup = saved;
         _linkController.text = saved.linkUrl;
         _saving = false;
-        _status = tr(context, '저장했습니다.');
+        _status = saved.enabled
+            ? tr(context, '저장했습니다. 해당 메인에 팝업이 뜹니다.')
+            : tr(context, '저장했습니다. 표시 스위치가 꺼져 있어 메인에는 안 뜹니다.');
       });
     } catch (e) {
       if (!mounted) return;
@@ -191,10 +200,17 @@ class _PromoEditorCardState extends State<_PromoEditorCard> {
       setState(() => _status = tr(context, '미리볼 이미지가 없습니다.'));
       return;
     }
-    final draft = _popup.copyWith(linkUrl: _linkController.text.trim());
+    final draft = _popup.copyWith(
+      linkUrl: _linkController.text.trim(),
+      enabled: true,
+    );
     showDialog<void>(
       context: context,
-      builder: (_) => SitePromoPopupDialog(popup: draft),
+      useRootNavigator: true,
+      builder: (_) => SitePromoPopupDialog(
+        popup: draft,
+        persistDismiss: false,
+      ),
     );
   }
 

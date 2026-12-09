@@ -989,6 +989,11 @@ const Map<String, String> enTranslations = {
   "이미지를 올렸습니다. 저장을 눌러 반영하세요.": "Image uploaded. Press Save to apply.",
   "이미지를 지웠습니다. 저장을 눌러 반영하세요.": "Image removed. Press Save to apply.",
   "저장했습니다.": "Saved.",
+  "저장했습니다. 해당 메인에 팝업이 뜹니다.": "Saved. The popup will show on that home page.",
+  "저장했습니다. 표시 스위치가 꺼져 있어 메인에는 안 뜹니다.":
+      "Saved. The Show switch is off, so it will not appear on the home page.",
+  "표시가 꺼져 있어 메인에 안 뜨고 있었습니다. 저장을 누르면 메인에 뜹니다.":
+      "It was saved with Show off, so it did not appear on the home page. Press Save to show it.",
   "미리볼 이미지가 없습니다.": "There is no image to preview.",
   "더이상 보지 않기": "Don't show again",
   "오늘은 더이상 보지 않기": "Don't show today",

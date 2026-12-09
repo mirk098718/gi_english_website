@@ -53,9 +53,15 @@ class _SitePromoPopupHostState extends State<SitePromoPopupHost> {
     if (!mounted) return;
     if (!await SitePromoPopupService.shouldShow(popup)) return;
     if (!mounted || _dialogOpen) return;
+
+    // 라우트 전환 직후 Overlay가 아직 없을 수 있어 한 프레임 더 기다린다.
+    await Future<void>.delayed(const Duration(milliseconds: 80));
+    if (!mounted || _dialogOpen) return;
+
     _dialogOpen = true;
     await showDialog<void>(
       context: context,
+      useRootNavigator: true,
       barrierDismissible: true,
       builder: (_) => SitePromoPopupDialog(popup: popup),
     );
@@ -69,7 +75,14 @@ class _SitePromoPopupHostState extends State<SitePromoPopupHost> {
 class SitePromoPopupDialog extends StatefulWidget {
   final SitePromoPopup popup;
 
-  const SitePromoPopupDialog({Key? key, required this.popup}) : super(key: key);
+  /// 관리자 미리보기면 숨김 체크를 브라우저에 남기지 않는다.
+  final bool persistDismiss;
+
+  const SitePromoPopupDialog({
+    Key? key,
+    required this.popup,
+    this.persistDismiss = true,
+  }) : super(key: key);
 
   @override
   State<SitePromoPopupDialog> createState() => _SitePromoPopupDialogState();
@@ -106,12 +119,14 @@ class _SitePromoPopupDialogState extends State<SitePromoPopupDialog> {
   }
 
   Future<void> _close() async {
-    if (_neverAgain) {
-      await SitePromoPopupService.dismissForever(widget.popup);
-    } else if (_notToday) {
-      await SitePromoPopupService.dismissToday(widget.popup);
+    if (widget.persistDismiss) {
+      if (_neverAgain) {
+        await SitePromoPopupService.dismissForever(widget.popup);
+      } else if (_notToday) {
+        await SitePromoPopupService.dismissToday(widget.popup);
+      }
     }
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) Navigator.of(context, rootNavigator: true).pop();
   }
 
   Future<void> _openLink() async {
@@ -122,99 +137,126 @@ class _SitePromoPopupDialogState extends State<SitePromoPopupDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final maxW = MediaQuery.sizeOf(context).width.clamp(280.0, 520.0);
+    final size = MediaQuery.sizeOf(context);
+    final maxW = size.width.clamp(280.0, 560.0);
+    final maxImageH = size.height * 0.72;
+
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      backgroundColor: Palette.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      backgroundColor: Colors.transparent,
+      elevation: 0,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxW),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: Material(
+          color: Palette.white,
+          clipBehavior: Clip.antiAlias,
+          borderRadius: BorderRadius.circular(14),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Align(
-                alignment: Alignment.topRight,
-                child: IconButton(
-                  tooltip: tr(context, '닫기'),
-                  onPressed: _close,
-                  icon: const Icon(Icons.close),
-                ),
-              ),
               if (_loading)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 48),
-                  child: CircularProgressIndicator(),
+                SizedBox(
+                  height: 220,
+                  child: const Center(child: CircularProgressIndicator()),
                 )
               else if (_bytes == null || _bytes!.isEmpty)
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 32),
+                  padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
                   child: Text(
                     tr(context, '이미지를 불러오지 못했습니다.'),
                     style: const TextStyle(fontFamily: 'NotoSansKR'),
                   ),
                 )
               else
-                GestureDetector(
-                  onTap: widget.popup.hasLink ? _openLink : null,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: MediaQuery.sizeOf(context).height * 0.55,
-                      ),
-                      child: Image.memory(
-                        _bytes!,
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.high,
+                Stack(
+                  children: [
+                    GestureDetector(
+                      onTap: widget.popup.hasLink ? _openLink : null,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: maxImageH,
+                          minWidth: double.infinity,
+                        ),
+                        child: Image.memory(
+                          _bytes!,
+                          width: double.infinity,
+                          fit: BoxFit.fitWidth,
+                          alignment: Alignment.topCenter,
+                          filterQuality: FilterQuality.high,
+                        ),
                       ),
                     ),
-                  ),
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: Material(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        shape: const CircleBorder(),
+                        child: IconButton(
+                          tooltip: tr(context, '닫기'),
+                          onPressed: _close,
+                          icon: const Icon(Icons.close, color: Colors.white),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              const SizedBox(height: 12),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                controlAffinity: ListTileControlAffinity.leading,
-                value: _neverAgain,
-                onChanged: (v) {
-                  setState(() {
-                    _neverAgain = v ?? false;
-                    if (_neverAgain) _notToday = false;
-                  });
-                },
-                title: Text(
-                  tr(context, '더이상 보지 않기'),
-                  style: const TextStyle(fontFamily: 'NotoSansKR', fontSize: 14),
-                ),
-              ),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                controlAffinity: ListTileControlAffinity.leading,
-                value: _notToday,
-                onChanged: _neverAgain
-                    ? null
-                    : (v) => setState(() => _notToday = v ?? false),
-                title: Text(
-                  tr(context, '오늘은 더이상 보지 않기'),
-                  style: const TextStyle(fontFamily: 'NotoSansKR', fontSize: 14),
-                ),
-              ),
-              const SizedBox(height: 4),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: _close,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Palette.navy,
-                    foregroundColor: Palette.white,
-                  ),
-                  child: Text(
-                    tr(context, '닫기'),
-                    style: const TextStyle(fontFamily: 'NotoSansKR'),
-                  ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                child: Column(
+                  children: [
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      value: _neverAgain,
+                      onChanged: (v) {
+                        setState(() {
+                          _neverAgain = v ?? false;
+                          if (_neverAgain) _notToday = false;
+                        });
+                      },
+                      title: Text(
+                        tr(context, '더이상 보지 않기'),
+                        style: const TextStyle(
+                          fontFamily: 'NotoSansKR',
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      value: _notToday,
+                      onChanged: _neverAgain
+                          ? null
+                          : (v) => setState(() => _notToday = v ?? false),
+                      title: Text(
+                        tr(context, '오늘은 더이상 보지 않기'),
+                        style: const TextStyle(
+                          fontFamily: 'NotoSansKR',
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: _close,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Palette.navy,
+                          foregroundColor: Palette.white,
+                        ),
+                        child: Text(
+                          tr(context, '닫기'),
+                          style: const TextStyle(fontFamily: 'NotoSansKR'),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
