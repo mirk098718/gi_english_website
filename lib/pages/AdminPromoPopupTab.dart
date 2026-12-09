@@ -32,7 +32,7 @@ class _AdminPromoPopupTabState extends State<AdminPromoPopupTab> {
         ),
         const SizedBox(height: 8),
         Text(
-          tr(context, '온라인 메인과 글림아일랜드 메인에 띄울 배너 이미지를 올리고, 클릭 시 이동할 링크를 넣을 수 있습니다.'),
+          tr(context, '온라인 메인(/online)과 글림아일랜드 메인(/)은 각각 따로 저장해야 합니다. 이미지를 저장하면 해당 메인에 팝업이 뜹니다.'),
           style: TextStyle(
             fontFamily: 'NotoSansKR',
             fontSize: 13,
@@ -170,10 +170,10 @@ class _PromoEditorCardState extends State<_PromoEditorCard> {
     });
     try {
       final hasImage = _popup.hasImage;
-      // 이미지가 있으면 저장 시 메인에 띄운다. 끄려면 표시 스위치를 끈 뒤 저장.
+      // 이미지가 있으면 저장과 함께 표시를 켠다. 끄려면 이미지를 지운 뒤 저장.
       final payload = _popup.copyWith(
         linkUrl: _linkController.text.trim(),
-        enabled: hasImage ? _popup.enabled : false,
+        enabled: hasImage,
       );
       await SitePromoPopupService.save(payload);
       final saved = await SitePromoPopupService.load(widget.target);
@@ -210,6 +210,7 @@ class _PromoEditorCardState extends State<_PromoEditorCard> {
       builder: (_) => SitePromoPopupDialog(
         popup: draft,
         persistDismiss: false,
+        previewBytes: _previewBytes,
       ),
     );
   }

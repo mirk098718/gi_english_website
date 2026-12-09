@@ -977,6 +977,8 @@ const Map<String, String> enTranslations = {
   "팝업창 꾸미기": "Popup banners",
   "온라인 메인과 글림아일랜드 메인에 띄울 배너 이미지를 올리고, 클릭 시 이동할 링크를 넣을 수 있습니다.":
       "Upload banner images for the online and Gleam Island home pages, and add an optional click link.",
+  "온라인 메인(/online)과 글림아일랜드 메인(/)은 각각 따로 저장해야 합니다. 이미지를 저장하면 해당 메인에 팝업이 뜹니다.":
+      "Online (/online) and Gleam Island (/) home each need their own save. Saving an image shows the popup on that home page.",
   "온라인 메인": "Online home",
   "글림아일랜드 메인": "Gleam Island home",
   "표시": "Show",

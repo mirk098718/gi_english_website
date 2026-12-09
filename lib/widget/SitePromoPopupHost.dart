@@ -1,71 +1,110 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/class/SitePromoPopup.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
+import 'package:gi_english_website/util/AppRouter.dart';
+import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/Palette.dart';
 import 'package:gi_english_website/util/SitePromoPopupService.dart';
 import 'package:gi_english_website/util/UrlIUtil.dart';
 
-/// 메인 화면에 활성 배너 팝업을 한 번 띄운다.
-class SitePromoPopupHost extends StatefulWidget {
-  final SitePromoPopupTarget target;
+/// 앱 루트에서 현재 경로를 보고 온라인/학원 메인 배너 팝업을 띄운다.
+class SitePromoPopupAppHost extends StatefulWidget {
   final Widget child;
 
-  const SitePromoPopupHost({
-    Key? key,
-    required this.target,
-    required this.child,
-  }) : super(key: key);
+  const SitePromoPopupAppHost({Key? key, required this.child}) : super(key: key);
 
   @override
-  State<SitePromoPopupHost> createState() => _SitePromoPopupHostState();
+  State<SitePromoPopupAppHost> createState() => _SitePromoPopupAppHostState();
 }
 
-class _SitePromoPopupHostState extends State<SitePromoPopupHost> {
-  bool _started = false;
+class _SitePromoPopupAppHostState extends State<SitePromoPopupAppHost> {
   bool _dialogOpen = false;
+  String? _shownKey;
+  String? _pendingPath;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShow());
+    AppRouter.router.routerDelegate.addListener(_onRouteChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onRouteChanged());
   }
 
   @override
-  void didUpdateWidget(covariant SitePromoPopupHost oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.target != widget.target) {
-      _started = false;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShow());
-    }
+  void dispose() {
+    AppRouter.router.routerDelegate.removeListener(_onRouteChanged);
+    super.dispose();
   }
 
-  Future<void> _maybeShow() async {
-    if (!mounted || _started || _dialogOpen) return;
-    _started = true;
-    SitePromoPopup popup;
-    try {
-      popup = await SitePromoPopupService.load(widget.target);
-    } catch (_) {
-      return;
-    }
-    if (!mounted) return;
-    if (!await SitePromoPopupService.shouldShow(popup)) return;
-    if (!mounted || _dialogOpen) return;
+  void _onRouteChanged() {
+    final path = AppRouter.router.state.uri.path;
+    _pendingPath = path;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_pendingPath != path) return;
+      _maybeShowForPath(path);
+    });
+  }
 
-    // 라우트 전환 직후 Overlay가 아직 없을 수 있어 한 프레임 더 기다린다.
-    await Future<void>.delayed(const Duration(milliseconds: 80));
-    if (!mounted || _dialogOpen) return;
+  SitePromoPopupTarget? _targetForPath(String path) {
+    if (path == AppRoutes.home || path.isEmpty || path == '/') {
+      return SitePromoPopupTarget.academy;
+    }
+    if (path == AppRoutes.online) {
+      return SitePromoPopupTarget.online;
+    }
+    return null;
+  }
+
+  Future<void> _maybeShowForPath(String path) async {
+    final target = _targetForPath(path);
+    if (target == null || _dialogOpen) return;
+
+    SitePromoPopup? popup;
+    for (var i = 0; i < 3; i++) {
+      try {
+        popup = await SitePromoPopupService.load(target);
+        break;
+      } catch (_) {
+        await Future<void>.delayed(Duration(milliseconds: 120 * (i + 1)));
+      }
+    }
+    if (!mounted || popup == null) return;
+    if (!await SitePromoPopupService.shouldShow(popup)) return;
+
+    final key = '${target.docId}:${popup.versionKey}';
+    if (_shownKey == key) return;
+
+    // 라우트가 바뀌었으면 취소
+    if (_targetForPath(AppRouter.router.state.uri.path) != target) return;
+    if (_dialogOpen) return;
+
+    BuildContext? navContext;
+    for (var i = 0; i < 25; i++) {
+      navContext = AppRouter.navigatorKey.currentContext;
+      if (navContext != null && navContext.mounted) break;
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+    }
+    navContext ??= context;
+    if (!navContext.mounted) return;
 
     _dialogOpen = true;
-    await showDialog<void>(
-      context: context,
-      useRootNavigator: true,
-      barrierDismissible: true,
-      builder: (_) => SitePromoPopupDialog(popup: popup),
-    );
-    _dialogOpen = false;
+    try {
+      await showDialog<void>(
+        context: navContext,
+        useRootNavigator: true,
+        barrierDismissible: true,
+        builder: (_) => SitePromoPopupDialog(popup: popup!),
+      );
+      _shownKey = key;
+    } catch (_) {
+      // 다음 진입에서 다시 시도
+    } finally {
+      _dialogOpen = false;
+    }
   }
 
   @override
@@ -78,10 +117,14 @@ class SitePromoPopupDialog extends StatefulWidget {
   /// 관리자 미리보기면 숨김 체크를 브라우저에 남기지 않는다.
   final bool persistDismiss;
 
+  /// 미리보기용 로컬 이미지. 있으면 Firestore 대신 이걸 쓴다.
+  final Uint8List? previewBytes;
+
   const SitePromoPopupDialog({
     Key? key,
     required this.popup,
     this.persistDismiss = true,
+    this.previewBytes,
   }) : super(key: key);
 
   @override
@@ -89,9 +132,13 @@ class SitePromoPopupDialog extends StatefulWidget {
 }
 
 class _SitePromoPopupDialogState extends State<SitePromoPopupDialog> {
+  static const double _footerEstimate = 168;
+  static const double _maxDialogWidth = 560;
+
   bool _neverAgain = false;
   bool _notToday = false;
   Uint8List? _bytes;
+  double? _aspect; // width / height
   bool _loading = true;
 
   @override
@@ -101,21 +148,34 @@ class _SitePromoPopupDialogState extends State<SitePromoPopupDialog> {
   }
 
   Future<void> _loadImage() async {
-    final cached = SitePromoPopupService.cachedImage(widget.popup.imageRef);
-    if (cached != null) {
-      setState(() {
-        _bytes = cached;
-        _loading = false;
-      });
-      return;
-    }
-    final bytes =
+    final local = widget.previewBytes;
+    final bytes = local ??
+        SitePromoPopupService.cachedImage(widget.popup.imageRef) ??
         await SitePromoPopupService.loadImageBytes(widget.popup.imageRef);
+    double? aspect;
+    if (bytes != null && bytes.isNotEmpty) {
+      aspect = await _decodeAspect(bytes);
+    }
     if (!mounted) return;
     setState(() {
       _bytes = bytes;
+      _aspect = aspect;
       _loading = false;
     });
+  }
+
+  Future<double?> _decodeAspect(Uint8List bytes) async {
+    try {
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      final w = frame.image.width.toDouble();
+      final h = frame.image.height.toDouble();
+      frame.image.dispose();
+      if (w <= 0 || h <= 0) return null;
+      return w / h;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _close() async {
@@ -135,131 +195,153 @@ class _SitePromoPopupDialogState extends State<SitePromoPopupDialog> {
     await UrlUtil.open(url);
   }
 
+  Size _imageBox(Size screen) {
+    final maxW = math.min(_maxDialogWidth, screen.width - 32);
+    final maxH = screen.height - 40 - _footerEstimate;
+    final aspect = _aspect ?? (3 / 4);
+    var width = maxW;
+    var height = width / aspect;
+    if (height > maxH) {
+      height = maxH;
+      width = height * aspect;
+    }
+    return Size(width, height);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    final maxW = size.width.clamp(280.0, 560.0);
-    final maxImageH = size.height * 0.72;
+    final screen = MediaQuery.sizeOf(context);
+    final imageSize = _loading || _bytes == null
+        ? Size(math.min(_maxDialogWidth, screen.width - 32), 220)
+        : _imageBox(screen);
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       backgroundColor: Colors.transparent,
       elevation: 0,
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxW),
+        constraints: BoxConstraints(
+          maxWidth: math.min(_maxDialogWidth, screen.width - 32),
+          maxHeight: screen.height - 40,
+        ),
         child: Material(
           color: Palette.white,
           clipBehavior: Clip.antiAlias,
           borderRadius: BorderRadius.circular(14),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_loading)
-                SizedBox(
-                  height: 220,
-                  child: const Center(child: CircularProgressIndicator()),
-                )
-              else if (_bytes == null || _bytes!.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
-                  child: Text(
-                    tr(context, '이미지를 불러오지 못했습니다.'),
-                    style: const TextStyle(fontFamily: 'NotoSansKR'),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_loading)
+                  SizedBox(
+                    width: imageSize.width,
+                    height: 220,
+                    child: const Center(child: CircularProgressIndicator()),
+                  )
+                else if (_bytes == null || _bytes!.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 40,
+                      horizontal: 16,
+                    ),
+                    child: Text(
+                      tr(context, '이미지를 불러오지 못했습니다.'),
+                      style: const TextStyle(fontFamily: 'NotoSansKR'),
+                    ),
+                  )
+                else
+                  Stack(
+                    children: [
+                      GestureDetector(
+                        onTap: widget.popup.hasLink ? _openLink : null,
+                        child: SizedBox(
+                          width: imageSize.width,
+                          height: imageSize.height,
+                          child: Image.memory(
+                            _bytes!,
+                            width: imageSize.width,
+                            height: imageSize.height,
+                            fit: BoxFit.contain,
+                            alignment: Alignment.center,
+                            filterQuality: FilterQuality.high,
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: Material(
+                          color: Colors.black.withValues(alpha: 0.45),
+                          shape: const CircleBorder(),
+                          child: IconButton(
+                            tooltip: tr(context, '닫기'),
+                            onPressed: _close,
+                            icon: const Icon(Icons.close, color: Colors.white),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                )
-              else
-                Stack(
-                  children: [
-                    GestureDetector(
-                      onTap: widget.popup.hasLink ? _openLink : null,
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxHeight: maxImageH,
-                          minWidth: double.infinity,
-                        ),
-                        child: Image.memory(
-                          _bytes!,
-                          width: double.infinity,
-                          fit: BoxFit.fitWidth,
-                          alignment: Alignment.topCenter,
-                          filterQuality: FilterQuality.high,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                  child: Column(
+                    children: [
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: _neverAgain,
+                        onChanged: (v) {
+                          setState(() {
+                            _neverAgain = v ?? false;
+                            if (_neverAgain) _notToday = false;
+                          });
+                        },
+                        title: Text(
+                          tr(context, '더이상 보지 않기'),
+                          style: const TextStyle(
+                            fontFamily: 'NotoSansKR',
+                            fontSize: 14,
+                          ),
                         ),
                       ),
-                    ),
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: Material(
-                        color: Colors.black.withValues(alpha: 0.45),
-                        shape: const CircleBorder(),
-                        child: IconButton(
-                          tooltip: tr(context, '닫기'),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: _notToday,
+                        onChanged: _neverAgain
+                            ? null
+                            : (v) => setState(() => _notToday = v ?? false),
+                        title: Text(
+                          tr(context, '오늘은 더이상 보지 않기'),
+                          style: const TextStyle(
+                            fontFamily: 'NotoSansKR',
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
                           onPressed: _close,
-                          icon: const Icon(Icons.close, color: Colors.white),
-                          visualDensity: VisualDensity.compact,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Palette.navy,
+                            foregroundColor: Palette.white,
+                          ),
+                          child: Text(
+                            tr(context, '닫기'),
+                            style: const TextStyle(fontFamily: 'NotoSansKR'),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                child: Column(
-                  children: [
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      value: _neverAgain,
-                      onChanged: (v) {
-                        setState(() {
-                          _neverAgain = v ?? false;
-                          if (_neverAgain) _notToday = false;
-                        });
-                      },
-                      title: Text(
-                        tr(context, '더이상 보지 않기'),
-                        style: const TextStyle(
-                          fontFamily: 'NotoSansKR',
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      value: _notToday,
-                      onChanged: _neverAgain
-                          ? null
-                          : (v) => setState(() => _notToday = v ?? false),
-                      title: Text(
-                        tr(context, '오늘은 더이상 보지 않기'),
-                        style: const TextStyle(
-                          fontFamily: 'NotoSansKR',
-                          fontSize: 14,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _close,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Palette.navy,
-                          foregroundColor: Palette.white,
-                        ),
-                        child: Text(
-                          tr(context, '닫기'),
-                          style: const TextStyle(fontFamily: 'NotoSansKR'),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

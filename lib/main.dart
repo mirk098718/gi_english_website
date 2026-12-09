@@ -8,6 +8,7 @@ import 'package:gi_english_website/util/AppRouter.dart';
 import 'package:gi_english_website/util/NoticeService.dart';
 import 'package:gi_english_website/util/QuizResultBridge.dart';
 import 'package:gi_english_website/util/SiteAlertCenter.dart';
+import 'package:gi_english_website/widget/SitePromoPopupHost.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,6 +41,11 @@ class MyApp extends StatelessWidget {
           primarySwatch: Colors.blue,
         ),
         routerConfig: AppRouter.router,
+        builder: (context, child) {
+          return SitePromoPopupAppHost(
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
       ),
     );
   }

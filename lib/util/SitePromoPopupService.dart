@@ -109,7 +109,9 @@ class SitePromoPopupService {
   }
 
   static Future<bool> shouldShow(SitePromoPopup popup) async {
-    if (!popup.enabled || !popup.hasImage) return false;
+    // 이미지가 있으면 띄운다. 예전 저장본은 enabled=false로 남아 있을 수 있다.
+    // 끄려면 관리자에서 이미지를 지우고 저장한다.
+    if (!popup.hasImage) return false;
     final prefs = await SharedPreferences.getInstance();
     final never = prefs.getStringList(_neverPref) ?? const <String>[];
     if (never.contains(popup.versionKey)) return false;
