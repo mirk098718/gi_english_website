@@ -118,7 +118,7 @@ void main() {
                     index: '2',
                     title: '영문법 인강 + 원어민 화상 회화',
                     summary: '인강을 듣고, 퀴즈로 다지고, 1:1 화상으로 실사용해봅니다.',
-                    priceLine: '레벨별 180,000원~',
+                    priceLine: '레벨별 169,000원~',
                     color: Palette.secondaryDark,
                     imageAsset: 'assets/plan-card-bundle.jpg',
                     selected: false,
@@ -138,7 +138,7 @@ void main() {
 
     expect(find.text('지금 판매 중'), findsOneWidget);
     expect(find.text('내용 보기'), findsOneWidget);
-    expect(find.text('레벨별 180,000원~'), findsOneWidget);
+    expect(find.text('레벨별 169,000원~'), findsOneWidget);
     expect(find.text('정규고등부'), findsOneWidget);
     expect(find.text('정규프로그램'), findsOneWidget);
 
@@ -153,7 +153,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('From ₩180,000 by level'), findsOneWidget);
+    expect(find.text('From ₩169,000 by level'), findsOneWidget);
     expect(find.text('High school'), findsOneWidget);
     expect(find.text('Regular program'), findsOneWidget);
     expect(find.text('지금 판매 중'), findsNothing);

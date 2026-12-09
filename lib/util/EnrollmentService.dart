@@ -2034,6 +2034,39 @@ class EnrollmentService {
     return expiresAtFromStart(start, totalSessions);
   }
 
+  /// 성인 인강+화상 패키지 업그레이드. 목표 회차로 올리고 차액만 누적한다.
+  /// 진행 회차는 유지하고, 늘어난 회차만큼 수강 기한만 잇는다.
+  static Map<String, dynamic> upgradeEnrollmentFields({
+    required Map<String, dynamic> previous,
+    required int targetSessions,
+    required int amount,
+    DateTime? now,
+  }) {
+    final completed = _intValue(previous['completedSessions']);
+    final prevTotal = _intValue(previous['totalSessions']);
+    final prevPaid = _intValue(previous['paidAmount']);
+    final total = targetSessions > prevTotal ? targetSessions : prevTotal;
+    final added = (total - prevTotal).clamp(0, total);
+    DateTime? currentExpires;
+    final raw = previous['expiresAt'];
+    if (raw is Timestamp) currentExpires = raw.toDate();
+    return {
+      'plan': OnlinePlan.bundle,
+      'totalSessions': total,
+      'completedSessions': completed,
+      'remainingSessions': (total - completed).clamp(0, total),
+      'paidAmount': prevPaid + amount,
+      'isActive': true,
+      'isPaid': true,
+      'paymentNote': '패키지 업그레이드 차액',
+      'expiresAt': Timestamp.fromDate(extendedExpiresAt(
+        currentExpires: currentExpires,
+        addedSessions: added,
+        now: now,
+      )),
+    };
+  }
+
   /// 연장 결제가 기존 수강에 더하는 값. 진행 회차는 유지하고 횟수와 기한만 늘린다.
   /// 인강만 상품은 횟수를 더하지 않고 수강 기간만 잇는다.
   static Map<String, dynamic> extensionEnrollmentFields({

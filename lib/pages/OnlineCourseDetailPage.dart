@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
+import 'package:gi_english_website/class/AdultBundlePackage.dart';
 import 'package:gi_english_website/class/OnlineCourse.dart';
 import 'package:gi_english_website/class/OnlinePlan.dart';
 import 'package:gi_english_website/class/OnlineNativeTeacher.dart';
@@ -17,6 +18,7 @@ import 'package:gi_english_website/util/LessonRatingService.dart';
 import 'package:gi_english_website/util/TeacherScheduleService.dart';
 import 'package:gi_english_website/util/MyWidget.dart';
 import 'package:gi_english_website/util/Palette.dart';
+import 'package:gi_english_website/util/PaymentService.dart';
 import 'package:gi_english_website/util/QuizResultBridge.dart';
 import 'package:gi_english_website/util/QuizResultService.dart';
 import 'package:gi_english_website/util/JitsiJoin.dart';
@@ -70,6 +72,7 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
   bool _isLoading = true;
   bool _savingChecklist = false;
   bool _submittingBooking = false;
+  bool _upgrading = false;
   String? _movingWeekId;
   bool _watchingSessions = false;
   Timer? _sessionTicker;
@@ -606,6 +609,63 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
             : null,
       ),
     );
+  }
+
+  /// 성인 인강+화상 메인 패키지만. 현재 회차로 티어를 기억한다.
+  List<AdultBundleUpgradeOption> _bundleUpgradeOptions() {
+    final enrollment = _enrollment;
+    if (enrollment == null || !enrollment.isPaid) return const [];
+    if (enrollment.plan != OnlinePlan.bundle) return const [];
+    final course = widget.course;
+    if (course.isSpeakingProduct || course.fixedSpeakingPrice) {
+      return const [];
+    }
+    if (!OnlineCourse.all.any((item) => item.id == course.id)) {
+      return const [];
+    }
+    final from = AdultBundlePackage.tryBySessions(enrollment.totalSessions);
+    if (from == null) return const [];
+    return AdultBundlePackage.upgradesFor(courseId: course.id, from: from);
+  }
+
+  Future<void> _startPackageUpgrade(AdultBundleUpgradeOption option) async {
+    if (_upgrading) return;
+    if (AuthService.currentUser == null) {
+      MenuUtil.go(context, AppRoutes.login);
+      return;
+    }
+    setState(() => _upgrading = true);
+    final order = await PaymentService.createUpgradeOrder(
+      course: widget.course,
+      from: option.from,
+      to: option.to,
+      nativeTeacher: _enrollment?.nativeTeacher,
+    );
+    if (!mounted) return;
+    if (order == null) {
+      setState(() => _upgrading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(context, "업그레이드 주문을 만들지 못했습니다."),
+            style: TextStyle(fontFamily: "NotoSansKR"),
+          ),
+          backgroundColor: Palette.danger,
+        ),
+      );
+      return;
+    }
+    final error = await PaymentService.requestTossPayment(order);
+    if (!mounted) return;
+    setState(() => _upgrading = false);
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(error, style: TextStyle(fontFamily: "NotoSansKR")),
+          backgroundColor: Palette.danger,
+        ),
+      );
+    }
   }
 
   void _showProblemPlaceholder() {
@@ -1278,6 +1338,131 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
         '${two(dt.hour)}:${two(dt.minute)}';
   }
 
+  List<Widget> _packageUpgradeSection() {
+    final options = _bundleUpgradeOptions();
+    if (options.isEmpty) return const [];
+    final current = options.first.from;
+    final recommended = options.where((o) => o.recommended).toList();
+    final others = options.where((o) => !o.recommended).toList();
+    return [
+      SizedBox(height: 20),
+      Text(
+        tr(context, "패키지 업그레이드"),
+        style: TextStyle(
+          fontFamily: "Jalnan",
+          fontSize: 15,
+          color: Palette.secondaryDark,
+        ),
+      ),
+      SizedBox(height: 6),
+      Text(
+        tf(
+          context,
+          '현재 {p0} · 인강 {p1} · 화상 {p2}. 다음 단계를 우선 보여 드리고, Premium·Intensive 같은 상위 패키지도 고를 수 있습니다.',
+          {
+            'p0': current.name,
+            'p1': current.lectureLabel,
+            'p2': current.speakingLabel,
+          },
+        ),
+        style: TextStyle(
+          fontFamily: "NotoSansKR",
+          fontSize: 13,
+          color: Palette.grey700,
+          height: 1.5,
+        ),
+      ),
+      SizedBox(height: 12),
+      for (final option in recommended) _upgradeOptionTile(option),
+      if (others.isNotEmpty) ...[
+        SizedBox(height: 8),
+        Text(
+          tr(context, "다른 상위 패키지"),
+          style: TextStyle(
+            fontFamily: "NotoSansKR",
+            fontSize: 13,
+            color: Palette.grey600,
+          ),
+        ),
+        SizedBox(height: 8),
+        for (final option in others) _upgradeOptionTile(option),
+      ],
+    ];
+  }
+
+  Widget _upgradeOptionTile(AdultBundleUpgradeOption option) {
+    return Container(
+      width: double.maxFinite,
+      margin: EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: option.recommended
+            ? Palette.secondaryDark.withValues(alpha: 0.06)
+            : Palette.surfaceVariant,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: option.recommended ? Palette.secondaryDark : Palette.grey200,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  option.to.summaryLabel(),
+                  style: TextStyle(
+                    fontFamily: "Jalnan",
+                    fontSize: 14,
+                    color: Palette.black,
+                  ),
+                ),
+              ),
+              if (option.recommended)
+                Text(
+                  tr(context, "추천 다음 단계"),
+                  style: TextStyle(
+                    fontFamily: "NotoSansKR",
+                    fontSize: 12,
+                    color: Palette.secondaryDark,
+                  ),
+                ),
+            ],
+          ),
+          SizedBox(height: 6),
+          Text(
+            tf(context, '차액 {p0} · {p1}회 추가', {
+              'p0': option.amountLabel,
+              'p1': '${option.addedSessions}',
+            }),
+            style: TextStyle(
+              fontFamily: "NotoSansKR",
+              fontSize: 13,
+              color: Palette.grey700,
+            ),
+          ),
+          SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Palette.secondaryDark,
+                foregroundColor: Palette.white,
+              ),
+              onPressed:
+                  _upgrading ? null : () => _startPackageUpgrade(option),
+              child: Text(
+                tr(context, "차액 결제"),
+                style: TextStyle(fontFamily: "Jalnan"),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget weekSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1354,6 +1539,7 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
             ),
           ),
         ],
+        ..._packageUpgradeSection(),
         SizedBox(height: 16),
         if (_isLoading)
           Container(

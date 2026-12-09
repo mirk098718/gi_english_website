@@ -13,9 +13,9 @@ class OnlinePlan {
   static const speaking = 'speaking';
 
   /// 원어민 화상만 들을 때 1회 금액. 안내 금액.
-  static const speakingSessionPrice = 15000;
+  static const speakingSessionPrice = 20000;
 
-  /// 화상만 상품에서 고를 수 있는 횟수. 8회는 기존 묶음과 같다.
+  /// 화상만 상품에서 고를 수 있는 횟수.
   static const speakingSessionChoices = [4, 8, 12];
 
   /// 레벨마다 약속하는 인강 편수.

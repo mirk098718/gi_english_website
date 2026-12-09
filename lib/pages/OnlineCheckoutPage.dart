@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
 import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
+import 'package:gi_english_website/class/AdultBundlePackage.dart';
 import 'package:gi_english_website/class/OnlineCourse.dart';
 import 'package:gi_english_website/class/OnlinePlan.dart';
 import 'package:gi_english_website/util/AuthService.dart';
@@ -50,8 +51,19 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
       stored: widget.initialPlan,
       courseId: widget.initialCourseId,
     );
-    _speakingSessions = widget.initialSessions ?? 8;
-    if (_speakingSessions <= 0) _speakingSessions = 8;
+    _speakingSessions = widget.initialSessions ??
+        AdultBundlePackage.defaultPackage.sessions;
+    if (_speakingSessions <= 0) {
+      _speakingSessions = AdultBundlePackage.defaultPackage.sessions;
+    }
+    if (_plan == OnlinePlan.speaking &&
+        !OnlinePlan.speakingSessionChoices.contains(_speakingSessions)) {
+      _speakingSessions = 8;
+    }
+    if (_plan == OnlinePlan.bundle &&
+        AdultBundlePackage.tryBySessions(_speakingSessions) == null) {
+      _speakingSessions = AdultBundlePackage.defaultPackage.sessions;
+    }
     if (widget.initialCourseId != null) {
       _selected = OnlineCourse.findById(widget.initialCourseId!);
     }
@@ -336,6 +348,13 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
               SizedBox(height: 12),
               _sessionPicker(),
             ] else ...[
+              if (_plan == OnlinePlan.bundle) ...[
+                Text(tr(context, '패키지 선택'),
+                    style: TextStyle(fontFamily: "Jalnan", fontSize: 15)),
+                SizedBox(height: 12),
+                _bundlePackagePicker(),
+                SizedBox(height: 24),
+              ],
               Text(tr(context, "과정 선택"),
                   style: TextStyle(fontFamily: "Jalnan", fontSize: 15)),
               SizedBox(height: 12),
@@ -430,8 +449,18 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
                 _plan = item.$1;
                 if (_plan == OnlinePlan.speaking) {
                   _selected = OnlineCourse.speaking;
+                  if (!OnlinePlan.speakingSessionChoices
+                      .contains(_speakingSessions)) {
+                    _speakingSessions = 8;
+                  }
                 } else if (_selected == null || _selected!.isSpeakingProduct) {
                   _selected = OnlineCourse.all.first;
+                }
+                if (_plan == OnlinePlan.bundle &&
+                    AdultBundlePackage.tryBySessions(_speakingSessions) ==
+                        null) {
+                  _speakingSessions =
+                      AdultBundlePackage.defaultPackage.sessions;
                 }
               });
             },
@@ -469,6 +498,40 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
     );
   }
 
+  Widget _bundlePackagePicker() {
+    final course = _selected ?? OnlineCourse.all.first;
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final pack in AdultBundlePackage.all)
+          ChoiceChip(
+            label: Text(
+              '${pack.name} · ${OnlinePlan.money(course.packageAmount(sessions: pack.sessions))}',
+              style: TextStyle(
+                fontFamily: 'NotoSansKR',
+                fontWeight: FontWeight.w700,
+                color: _speakingSessions == pack.sessions
+                    ? Palette.white
+                    : Palette.grey800,
+              ),
+            ),
+            selected: _speakingSessions == pack.sessions,
+            selectedColor: Palette.secondaryDark,
+            backgroundColor: Palette.white,
+            side: BorderSide(
+              color: _speakingSessions == pack.sessions
+                  ? Palette.secondaryDark
+                  : Palette.grey300,
+            ),
+            onSelected: widget.extendEnrollment
+                ? null
+                : (_) => setState(() => _speakingSessions = pack.sessions),
+          ),
+      ],
+    );
+  }
+
   String _planTitle(String plan) {
     if (plan == OnlinePlan.lecture) return '단계별 영문법 인강';
     if (plan == OnlinePlan.speaking) return '원어민 화상 1:1 회화';
@@ -485,7 +548,8 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
     if (_plan == OnlinePlan.speaking) {
       return '원어민 화상 1:1 회화 $_speakingSessions회';
     }
-    return '화상 ${course.defaultSessions}회 포함';
+    final pack = AdultBundlePackage.bySessions(_speakingSessions);
+    return '${pack.name} · 인강 ${pack.lectureLabel} · 화상 ${pack.speakingLabel}';
   }
 
   String _includedLine(OnlineCourse course) {
@@ -498,7 +562,8 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
     if (_plan == OnlinePlan.speaking) {
       return '원어민 화상 1:1 회화 $_speakingSessions회 · 인강 없음';
     }
-    return '화상수업 ${course.defaultSessions}회 + 인강 · 퀴즈';
+    final pack = AdultBundlePackage.bySessions(_speakingSessions);
+    return '${pack.name} · 인강 ${pack.lectureLabel} + 퀴즈 · 화상 ${pack.speakingLabel}';
   }
 
   Widget _courseOption(OnlineCourse course) {

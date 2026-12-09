@@ -10,24 +10,24 @@ import 'package:gi_english_website/widget/AssignmentWorkSection.dart';
 import 'package:gi_english_website/widget/OnlineProgramSideMenu.dart';
 
 void main() {
-  test('주 2회는 8회 26만 원이고, 3개월은 5%를 뺀다', () {
+  test('주 2회는 8회 24만 원이고, 3개월은 69만 원이다', () {
     const offer = JuniorOffer.twiceAWeek;
     expect(offer.sessionsPerMonth, 8);
-    expect(offer.monthlyPrice, 260000);
+    expect(offer.monthlyPrice, 240000);
     expect(offer.quarterSessions, 24);
-    expect(offer.quarterListPrice, 780000);
-    expect(offer.quarterPrice, 741000);
-    expect(offer.price(quarter: false), 260000);
-    expect(offer.price(quarter: true), 741000);
+    expect(offer.quarterListPrice, 720000);
+    expect(offer.quarterPrice, 690000);
+    expect(offer.price(quarter: false), 240000);
+    expect(offer.price(quarter: true), 690000);
   });
 
-  test('주 3회는 12회 33만 원이고, 3개월은 5%를 뺀다', () {
+  test('주 3회는 12회 33만 원이고, 3개월은 99만 원이다', () {
     const offer = JuniorOffer.threeTimesAWeek;
     expect(offer.sessionsPerMonth, 12);
     expect(offer.monthlyPrice, 330000);
     expect(offer.quarterSessions, 36);
     expect(offer.quarterListPrice, 990000);
-    expect(offer.quarterPrice, 940500);
+    expect(offer.quarterPrice, 990000);
   });
 
   testWidgets('왼쪽 메뉴에서 글리머 온라인 다음에 글리머 주니어가 있다', (tester) async {
@@ -55,7 +55,7 @@ void main() {
     expect(junior, lessThan(classroom));
   });
 
-  testWidgets('주 3회 3개월을 고르면 할인가가 선택 금액이 된다', (tester) async {
+  testWidgets('주 3회 3개월을 고르면 고정가가 선택 금액이 된다', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -76,8 +76,8 @@ void main() {
     );
     expect(find.text('원서'), findsOneWidget);
     expect(find.text('화상'), findsOneWidget);
-    expect(find.text('선택한 금액 260,000원'), findsOneWidget);
-    expect(find.text('260,000원'), findsWidgets);
+    expect(find.text('선택한 금액 240,000원'), findsOneWidget);
+    expect(find.text('240,000원'), findsWidgets);
     expect(find.text('330,000원'), findsWidgets);
 
     await tester.tap(find.text('주 3회'));
@@ -86,10 +86,10 @@ void main() {
 
     await tester.tap(find.text('3개월'));
     await tester.pump();
-    expect(find.text('선택한 금액 940,500원'), findsOneWidget);
-    expect(find.text('940,500원 결제하기'), findsOneWidget);
+    expect(find.text('선택한 금액 990,000원'), findsOneWidget);
+    expect(find.text('990,000원 결제하기'), findsOneWidget);
     expect(find.text('원어민 강사와 매주 시간을 고른 뒤 결제합니다.'), findsOneWidget);
-    expect(find.text('정가 990,000원에서 5% 할인'), findsOneWidget);
+    expect(find.text('3개월 패키지는 한 번에 신청하는 고정 금액입니다.'), findsOneWidget);
     expect(find.text('3개월 동안 36회 수업입니다.'), findsOneWidget);
 
     await tester.ensureVisible(find.text('내용 보기'));
@@ -100,7 +100,7 @@ void main() {
 
   test('주니어와 프리토킹은 회당 금액이 아니라 고른 금액으로 결제된다', () {
     final month = OnlineCourse.junior(JuniorOffer.twiceAWeek, quarter: false);
-    expect(month.amountFor(OnlinePlan.speaking), 260000);
+    expect(month.amountFor(OnlinePlan.speaking), 240000);
     expect(month.sessionsFor(OnlinePlan.speaking, sessions: 4), 8);
     expect(month.fixedSpeakingPrice, isTrue);
     expect(OnlineCourse.findById(month.id), same(month));
@@ -108,23 +108,23 @@ void main() {
 
     final quarter =
         OnlineCourse.junior(JuniorOffer.threeTimesAWeek, quarter: true);
-    expect(quarter.amountFor(OnlinePlan.speaking, sessions: 8), 940500);
+    expect(quarter.amountFor(OnlinePlan.speaking, sessions: 8), 990000);
     expect(quarter.sessionsFor(OnlinePlan.speaking, sessions: 8), 36);
     expect(quarter.nameFor(OnlinePlan.speaking), '초중등 1:1 화상 영어 수업 · 주 3회 · 3개월');
 
     final talk = OnlineCourse.enrolledFreeTalk;
-    expect(talk.amountFor(OnlinePlan.speaking, sessions: 12), 70000);
+    expect(talk.amountFor(OnlinePlan.speaking, sessions: 12), 80000);
     expect(talk.sessionsFor(OnlinePlan.speaking, sessions: 12), 4);
     expect(OnlineCourse.findById(talk.id), same(talk));
     expect(OnlineCourse.catalog.contains(talk), isTrue);
     expect(OnlineCourse.catalog.contains(quarter), isTrue);
   });
 
-  test('재원생 프리토킹은 주 1회 20분, 4회에 7만 원이다', () {
+  test('재원생 프리토킹은 주 1회 20분, 4회에 8만 원이다', () {
     expect(EnrolledFreeTalk.sessions, 4);
     expect(EnrolledFreeTalk.minutes, 20);
-    expect(EnrolledFreeTalk.price, 70000);
-    expect(EnrolledFreeTalk.priceLabel(), '70,000원');
+    expect(EnrolledFreeTalk.price, 80000);
+    expect(EnrolledFreeTalk.priceLabel(), '80,000원');
   });
 
   testWidgets('선택 프로그램은 주니어 수업과 원어민 사진만 있는 프리토킹을 보여 준다',
@@ -144,8 +144,8 @@ void main() {
     expect(find.text('1. 글리머 주니어 온라인'), findsOneWidget);
     expect(find.text(JuniorCurriculumContent.description), findsWidgets);
     expect(find.text('2. 원어민 화상 프리토킹 (재원생 대상)'), findsOneWidget);
-    expect(find.text('주 1회 · 20분 · 4회 70,000원'), findsOneWidget);
-    expect(find.text('70,000원 결제하기'), findsOneWidget);
+    expect(find.text('주 1회 · 20분 · 4회 80,000원'), findsOneWidget);
+    expect(find.text('80,000원 결제하기'), findsOneWidget);
     expect(find.text('원어민 강사와 매주 시간을 고른 뒤 결제합니다.'), findsWidgets);
     expect(
       find.text(

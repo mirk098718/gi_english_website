@@ -17,7 +17,7 @@ import 'package:gi_english_website/widget/WebSchoolLayout.dart';
 
 /// 과정 왼쪽 메뉴의 주니어 커리큘럼.
 /// 원서 사진과 다른 수업 카드의 원어민 강사 사진을 카드로 보여주고,
-/// 주 2회·주 3회 금액과 3개월 5% 할인을 고를 수 있다.
+/// 주 2회·주 3회 금액과 1개월·3개월 패키지를 고를 수 있다.
 class SchoolOnlineJuniorCurriculumPage extends StatelessWidget {
   const SchoolOnlineJuniorCurriculumPage({Key? key}) : super(key: key);
 
@@ -166,7 +166,7 @@ class _JuniorCurriculumContentState extends State<JuniorCurriculumContent> {
           ),
           SizedBox(height: 8),
           Text(
-            tr(context, '3개월을 한 번에 신청하면 5% 할인됩니다.'),
+            tr(context, '3개월 패키지는 한 번에 신청하는 고정 금액입니다.'),
             style: TextStyle(
               fontFamily: 'NotoSansKR',
               fontSize: 13,
@@ -585,10 +585,11 @@ class _JuniorCurriculumContentState extends State<JuniorCurriculumContent> {
                   color: _orange,
                 ),
               ),
-              if (_quarter) ...[
+              if (_quarter &&
+                  offer.quarterPrice < offer.quarterListPrice) ...[
                 SizedBox(height: 4),
                 Text(
-                  tf(context, '정가 {p0}에서 5% 할인', {
+                  tf(context, '1개월×3 합계 {p0}', {
                     'p0': OnlinePlan.money(offer.quarterListPrice),
                   }),
                   style: TextStyle(

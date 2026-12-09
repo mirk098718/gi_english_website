@@ -561,6 +561,9 @@ class _OnlineTeacherSelectPageState extends State<OnlineTeacherSelectPage> {
     if (widget.plan == OnlinePlan.speaking) {
       return '원어민 화상 1:1 회화 $sessions회 · $amount';
     }
+    if (widget.plan == OnlinePlan.bundle && sessions > 0) {
+      return '인강+화상 $sessions회 · $amount';
+    }
     return '화상 $sessions회 · $amount';
   }
 

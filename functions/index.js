@@ -82,6 +82,10 @@ function isExtensionPayment(payment) {
   return payment && payment.purpose === "extension";
 }
 
+function isUpgradePayment(payment) {
+  return payment && payment.purpose === "upgrade";
+}
+
 function remainingDeadlineWeeks(expiresAt, now) {
   const leftDays = Math.floor(
     (startOfKstDay(expiresAt).getTime() - startOfKstDay(now).getTime()) /
@@ -406,7 +410,31 @@ exports.confirmTossPayment = functions
       const prev = (await enrollmentRef.get()).data() || {};
       const completed = Number(prev.completedSessions || 0);
       let payload;
-      if (isExtensionPayment(payment) && plan === LECTURE_PLAN) {
+      if (isUpgradePayment(payment)) {
+        const prevTotal = Number(prev.totalSessions || 0);
+        const total =
+          Number(totalSessions || 0) > prevTotal
+            ? Number(totalSessions || 0)
+            : prevTotal;
+        const added = Math.max(0, total - prevTotal);
+        payload = {
+          ...enrollmentPayload,
+          plan: "bundle",
+          totalSessions: total,
+          completedSessions: completed,
+          remainingSessions: Math.max(0, total - completed),
+          paidAmount: Number(prev.paidAmount || 0) + amountNum,
+          paymentNote: "패키지 업그레이드 차액",
+          expiresAt: admin.firestore.Timestamp.fromDate(
+            extendedExpiresAt(toJsDate(prev.expiresAt), added, new Date())
+          ),
+        };
+        if (!payment.nativeTeacherUid && prev.nativeTeacherUid) {
+          payload.nativeTeacherId = prev.nativeTeacherId || "";
+          payload.nativeTeacherName = prev.nativeTeacherName || "";
+          payload.nativeTeacherUid = prev.nativeTeacherUid || "";
+        }
+      } else if (isExtensionPayment(payment) && plan === LECTURE_PLAN) {
         payload = {
           ...enrollmentPayload,
           plan: LECTURE_PLAN,

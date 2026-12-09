@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
 import 'package:gi_english_website/util/AppRoutes.dart';
+import 'package:gi_english_website/class/AdultBundlePackage.dart';
 import 'package:gi_english_website/class/OnlineCourse.dart';
 import 'package:gi_english_website/class/OnlinePlan.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
@@ -38,6 +39,7 @@ class _SchoolOnlineCurriculumPageState
   late OnlineCourse? _lectureCourse;
   bool _lecturePaying = false;
   int _speakingSessions = 8;
+  int _bundleSessions = AdultBundlePackage.defaultPackage.sessions;
   late String _highlightedPlan;
   final GlobalKey _courseListKey = GlobalKey();
   final GlobalKey _lectureKey = GlobalKey();
@@ -137,6 +139,7 @@ class _SchoolOnlineCurriculumPageState
       AppRoutes.teacherSelectPath(
         courseId: course.id,
         plan: OnlinePlan.bundle,
+        sessions: _bundleSessions,
       ),
     );
   }
@@ -357,7 +360,11 @@ class _SchoolOnlineCurriculumPageState
         index: '2',
         title: '영문법 인강 + 원어민 화상 회화',
         summary: '인강을 듣고, 퀴즈로 다지고, 1:1 화상으로 실사용해봅니다.',
-        priceLine: '레벨별 180,000원~',
+        priceLine: tf(
+          context,
+          '레벨별 {p0}~',
+          {'p0': AdultBundlePrices.lowestLabel()},
+        ),
         color: Palette.secondaryDark,
         imageAsset: 'assets/plan-card-bundle.jpg',
         selected: _highlightedPlan == OnlinePlan.bundle,
@@ -522,11 +529,67 @@ class _SchoolOnlineCurriculumPageState
           _serviceOverview(compact: compact),
           SizedBox(height: 16),
           bodyText(
-            tf(
+            tr(
               context,
               '인강을 듣고, 퀴즈로 다지고, 1:1 화상으로 실사용해봅니다.\n'
-              '지금 판매 중인 구성이며, 화상수업 {p0}회가 포함됩니다.',
-              {'p0': OnlineCourse.all.first.defaultSessions},
+              '패키지를 고르면 인강 소장 편수와 화상 횟수가 함께 정해집니다.',
+            ),
+          ),
+          SizedBox(height: 16),
+          Text(
+            tr(context, '패키지 선택'),
+            style: TextStyle(
+              fontFamily: 'Jalnan',
+              fontSize: 14,
+              color: Palette.grey800,
+            ),
+          ),
+          SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final pack in AdultBundlePackage.all)
+                ChoiceChip(
+                  label: Text(
+                    '${pack.name} · ${pack.speakingLabel}',
+                    style: TextStyle(
+                      fontFamily: 'NotoSansKR',
+                      fontWeight: FontWeight.w700,
+                      color: _bundleSessions == pack.sessions
+                          ? Palette.white
+                          : Palette.grey800,
+                    ),
+                  ),
+                  selected: _bundleSessions == pack.sessions,
+                  selectedColor: Palette.secondaryDark,
+                  backgroundColor: Palette.white,
+                  side: BorderSide(
+                    color: _bundleSessions == pack.sessions
+                        ? Palette.secondaryDark
+                        : Palette.grey300,
+                  ),
+                  onSelected: (_) =>
+                      setState(() => _bundleSessions = pack.sessions),
+                ),
+            ],
+          ),
+          SizedBox(height: 8),
+          Text(
+            tf(
+              context,
+              '인강 {p0} · 화상 {p1} · 구매한 인강은 평생 소장합니다.',
+              {
+                'p0': AdultBundlePackage.bySessions(_bundleSessions)
+                    .lectureLabel,
+                'p1': AdultBundlePackage.bySessions(_bundleSessions)
+                    .speakingLabel,
+              },
+            ),
+            style: TextStyle(
+              fontFamily: 'NotoSansKR',
+              fontSize: 12,
+              color: Palette.grey500,
             ),
           ),
           SizedBox(height: 28),
@@ -553,10 +616,13 @@ class _SchoolOnlineCurriculumPageState
                     selected: _selectedCourse?.id == course.id,
                     compact: compact,
                     accent: Palette.darkTeal,
-                    priceLabel: course.priceLabel,
+                    priceLabel: course.packagePriceLabel(
+                      sessions: _bundleSessions,
+                    ),
                     priceColor: Palette.secondaryDark,
                     onTap: () => setState(() => _selectedCourse = course),
                     cardKey: _courseKeys[course.id],
+                    bundleSessions: _bundleSessions,
                   ),
               ],
             ),
@@ -667,11 +733,9 @@ class _SchoolOnlineCurriculumPageState
           ),
           SizedBox(height: 8),
           Text(
-            _speakingSessions == 8
-                ? tr(context, '8회는 지금 판매 중인 묶음과 같은 횟수입니다.')
-                : tf(context, '안내 금액이며, 회당 {p0}입니다.', {
-                    'p0': OnlinePlan.money(OnlinePlan.speakingSessionPrice),
-                  }),
+            tf(context, '안내 금액이며, 회당 {p0}입니다.', {
+              'p0': OnlinePlan.money(OnlinePlan.speakingSessionPrice),
+            }),
             style: TextStyle(
               fontFamily: 'NotoSansKR',
               fontSize: 12,
@@ -751,13 +815,19 @@ class _SchoolOnlineCurriculumPageState
     );
   }
 
-  String _courseMeta(OnlineCourse course, String plan) {
+  String _courseMeta(
+    OnlineCourse course,
+    String plan, {
+    int? bundleSessions,
+  }) {
     final subtitle = tr(context, course.subtitleFor(plan));
     if (plan != OnlinePlan.bundle) return subtitle;
+    final sessions = bundleSessions ?? course.defaultSessions;
+    final pack = AdultBundlePackage.bySessions(sessions);
     if (AppLanguage.instance.isEnglish) {
-      return '$subtitle · ${course.defaultSessions} live classes';
+      return '$subtitle · ${pack.name} · ${pack.sessions} live classes';
     }
-    return '$subtitle · 화상 ${course.defaultSessions}회';
+    return '$subtitle · ${pack.name} · 화상 ${pack.speakingLabel}';
   }
 
   Widget _levelCourseCard(
@@ -770,8 +840,13 @@ class _SchoolOnlineCurriculumPageState
     required Color priceColor,
     required VoidCallback onTap,
     Key? cardKey,
+    int? bundleSessions,
   }) {
-    final meta = _courseMeta(course, plan);
+    final meta = _courseMeta(
+      course,
+      plan,
+      bundleSessions: bundleSessions,
+    );
     final details = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

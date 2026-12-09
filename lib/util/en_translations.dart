@@ -811,6 +811,14 @@ const Map<String, String> enTranslations = {
   "수강 연장 결제": "Extend enrollment",
   "연장 결제하기": "Pay to extend",
   "선택 완료 · 연장 결제하기": "Continue · pay to extend",
+  "패키지 업그레이드": "Package upgrade",
+  "현재 {p0} · 인강 {p1} · 화상 {p2}. 다음 단계를 우선 보여 드리고, Premium·Intensive 같은 상위 패키지도 고를 수 있습니다.":
+      "You're on {p0} · {p1} lessons · {p2} live. We show the next step first, and you can still pick higher tiers like Premium or Intensive.",
+  "다른 상위 패키지": "Other higher packages",
+  "추천 다음 단계": "Recommended next step",
+  "차액 {p0} · {p1}회 추가": "Difference {p0} · +{p1} sessions",
+  "차액 결제": "Pay the difference",
+  "업그레이드 주문을 만들지 못했습니다.": "Couldn't create the upgrade order.",
   "수강 기한 만료": "Enrollment ended",
   "수강 기한이 지났습니다. 연장 결제하면 이어서 들을 수 있습니다.": "This enrollment has ended. Pay to extend it and keep going.",
   "기한이 지난 수강에 회차와 수강 기한을 더합니다. 이미 진행한 회차는 그대로 남습니다. (테스트 결제: 실제 출금되지 않습니다)": "Add classes and more time to an enrollment that has ended. Classes you already finished stay finished. (Test payment: nothing is actually charged.)",
@@ -830,6 +838,16 @@ const Map<String, String> enTranslations = {
   "실전 원어민 회화.": "Live conversation with a native teacher.",
   "레벨별 안내 99,000원~": "From ₩99,000 by level",
   "레벨별 180,000원~": "From ₩180,000 by level",
+  "레벨별 169,000원~": "From ₩169,000 by level",
+  "레벨별 {p0}~": "From {p0} by level",
+  "패키지 선택": "Choose a package",
+  "인강을 듣고, 퀴즈로 다지고, 1:1 화상으로 실사용해봅니다.\n패키지를 고르면 인강 소장 편수와 화상 횟수가 함께 정해집니다.":
+      "Watch lessons, lock them in with quizzes, then use them in 1:1 live class.\nYour package sets how many lessons you keep and how many live classes you get.",
+  "인강 {p0} · 화상 {p1} · 구매한 인강은 평생 소장합니다.":
+      "{p0} lessons · {p1} live classes · purchased lessons are yours to keep.",
+  "3개월 패키지는 한 번에 신청하는 고정 금액입니다.":
+      "The 3-month package is a fixed price paid up front.",
+  "1개월×3 합계 {p0}": "3× monthly total {p0}",
   "1회 {p0}": "{p0} per class",
   "인강으로 문법 빌드업, 유용한 표현을 배우고, 퀴즈로 최종 정리합니다.\n원어민 화상은 포함되지 않습니다.": "Build grammar and useful phrases in the video lessons, then finish with a quiz.\nLive classes with a native teacher are not included.",
   "레벨을 고르면 그 금액으로 결제합니다.": "Choose a level to pay that price.",

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
+import 'package:gi_english_website/class/AdultBundlePackage.dart';
 import 'package:gi_english_website/class/JuniorLevel.dart';
 import 'package:gi_english_website/class/OnlineCourse.dart';
 import 'package:gi_english_website/class/OnlineNativeTeacher.dart';
@@ -86,6 +87,77 @@ class PaymentService {
       if (fixedSlots.isNotEmpty)
         'fixedSlots': fixedSlots.map((slot) => slot.toMap()).toList(),
       if (juniorLevel != null) ...juniorLevel.toMap(),
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+
+    return order;
+  }
+
+  /// 성인 인강+화상 패키지 업그레이드 주문. 차액만 청구하고 강사는 유지한다.
+  static Future<PaymentOrder?> createUpgradeOrder({
+    required OnlineCourse course,
+    required AdultBundlePackage from,
+    required AdultBundlePackage to,
+    OnlineNativeTeacher? nativeTeacher,
+  }) async {
+    final user = AuthService.currentUser;
+    if (user == null) return null;
+    if (course.isSpeakingProduct || course.fixedSpeakingPrice) return null;
+    if (OnlineCourse.findById(course.id) == null) return null;
+    if (!OnlineCourse.all.any((item) => item.id == course.id)) return null;
+
+    final amount = AdultBundlePackage.upgradeDelta(
+      courseId: course.id,
+      from: from,
+      to: to,
+    );
+    if (amount <= 0 || to.sessions <= from.sessions) return null;
+
+    final orderId = _generateOrderId();
+    var teacherUid = nativeTeacher?.accountUid ?? '';
+    if (teacherUid.isEmpty && nativeTeacher != null) {
+      teacherUid = await AuthService.uidForNativeProfile(nativeTeacher.id);
+    }
+
+    final member = await AuthService.currentMemberDoc();
+    final order = PaymentOrder(
+      orderId: orderId,
+      userId: user.uid,
+      email: user.email ?? '',
+      memberName: AuthService.profileDisplayName(
+        member,
+        fallback: user.displayName ?? '',
+      ),
+      courseId: course.id,
+      courseTitle: course.nameFor(OnlinePlan.bundle),
+      amount: amount,
+      totalSessions: to.sessions,
+      status: 'pending',
+      nativeTeacherId: nativeTeacher?.id ?? '',
+      nativeTeacherName: nativeTeacher?.name ?? '',
+      nativeTeacherUid: teacherUid,
+      purpose: 'upgrade',
+      plan: OnlinePlan.bundle,
+      fromSessions: from.sessions,
+    );
+
+    await _firestore.collection('payments').doc(orderId).set({
+      'orderId': orderId,
+      'userId': order.userId,
+      'email': order.email,
+      'memberName': order.memberName,
+      'courseId': order.courseId,
+      'courseTitle': order.courseTitle,
+      'amount': order.amount,
+      'totalSessions': order.totalSessions,
+      'fromSessions': order.fromSessions,
+      'status': 'pending',
+      'nativeTeacherId': order.nativeTeacherId,
+      'nativeTeacherName': order.nativeTeacherName,
+      'nativeTeacherUid': order.nativeTeacherUid,
+      'purpose': order.purpose,
+      'plan': order.plan,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
@@ -265,7 +337,23 @@ class PaymentService {
       if (enrollmentRef != null) {
         final prev = (await enrollmentRef.get()).data() as Map<String, dynamic>;
         final purpose = payment['purpose']?.toString() ?? '';
-        if (purpose == 'extension') {
+        if (purpose == 'upgrade') {
+          final upgraded = EnrollmentService.upgradeEnrollmentFields(
+            previous: prev,
+            targetSessions: totalSessions,
+            amount: amount,
+          );
+          await enrollmentRef.update({
+            ...enrollmentPayload,
+            ...upgraded,
+            if ((payment['nativeTeacherUid']?.toString() ?? '').isEmpty &&
+                (prev['nativeTeacherUid']?.toString() ?? '').isNotEmpty) ...{
+              'nativeTeacherId': prev['nativeTeacherId']?.toString() ?? '',
+              'nativeTeacherName': prev['nativeTeacherName']?.toString() ?? '',
+              'nativeTeacherUid': prev['nativeTeacherUid']?.toString() ?? '',
+            },
+          });
+        } else if (purpose == 'extension') {
           final extended = EnrollmentService.extensionEnrollmentFields(
             previous: prev,
             addedSessions: totalSessions,
@@ -283,25 +371,25 @@ class PaymentService {
             },
           });
         } else {
-        final completed = (prev['completedSessions'] is int)
-            ? prev['completedSessions'] as int
-            : 0;
-        final createdRaw = prev['createdAt'];
-        final start = createdRaw is Timestamp
-            ? createdRaw.toDate()
-            : DateTime.now();
-        final payload = <String, dynamic>{
-          ...enrollmentPayload,
-          'completedSessions': completed,
-          'remainingSessions':
-              (totalSessions - completed).clamp(0, totalSessions),
-        };
-        if (prev['expiresAt'] == null) {
-          payload['expiresAt'] = Timestamp.fromDate(
-            EnrollmentService.expiresAtForPlan(start, plan, totalSessions),
-          );
-        }
-        await enrollmentRef.update(payload);
+          final completed = (prev['completedSessions'] is int)
+              ? prev['completedSessions'] as int
+              : 0;
+          final createdRaw = prev['createdAt'];
+          final start = createdRaw is Timestamp
+              ? createdRaw.toDate()
+              : DateTime.now();
+          final payload = <String, dynamic>{
+            ...enrollmentPayload,
+            'completedSessions': completed,
+            'remainingSessions':
+                (totalSessions - completed).clamp(0, totalSessions),
+          };
+          if (prev['expiresAt'] == null) {
+            payload['expiresAt'] = Timestamp.fromDate(
+              EnrollmentService.expiresAtForPlan(start, plan, totalSessions),
+            );
+          }
+          await enrollmentRef.update(payload);
         }
       } else {
         await _firestore.collection('enrollments').add({
@@ -415,6 +503,10 @@ class PaymentService {
   }
 
   static String _orderName(PaymentOrder order) {
+    if (order.purpose == 'upgrade') {
+      final from = order.fromSessions > 0 ? order.fromSessions : '?';
+      return '${order.courseTitle} 패키지 업그레이드 ($from→${order.totalSessions}회 차액)';
+    }
     if (order.plan == OnlinePlan.lecture) {
       return order.purpose == 'extension'
           ? '${order.courseTitle} 인강 연장'
@@ -458,6 +550,8 @@ class PaymentOrder {
   final String nativeTeacherUid;
   final String purpose;
   final String plan;
+  /// 패키지 업그레이드 전 화상/인강 회차. 그 외 결제는 0.
+  final int fromSessions;
 
   PaymentOrder({
     required this.orderId,
@@ -478,6 +572,7 @@ class PaymentOrder {
     this.nativeTeacherUid = '',
     this.purpose = 'new',
     this.plan = OnlinePlan.bundle,
+    this.fromSessions = 0,
   });
 
   OnlineCourse? get course => OnlineCourse.findById(courseId);
@@ -535,6 +630,9 @@ class PaymentOrder {
         stored: data['plan']?.toString(),
         courseId: data['courseId']?.toString() ?? '',
       ),
+      fromSessions: (data['fromSessions'] is int)
+          ? data['fromSessions'] as int
+          : int.tryParse(data['fromSessions']?.toString() ?? '') ?? 0,
     );
   }
 }

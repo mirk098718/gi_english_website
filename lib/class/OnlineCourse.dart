@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:gi_english_website/class/AdultBundlePackage.dart';
 import 'package:gi_english_website/class/JuniorCurriculum.dart';
 import 'package:gi_english_website/class/OnlinePlan.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
@@ -16,14 +17,14 @@ class OnlineCourse {
   final List<String> highlights;
   final Color accentColor;
 
-  /// 인강+퀴즈+화상 [defaultSessions]회 묶음 금액 (원). 지금 판매 중인 가격.
+  /// 인강+퀴즈+화상 Basic([defaultSessions]회) 패키지 금액 (원).
   final int price;
 
   /// 인강+퀴즈만 판매할 때의 안내 금액 (원). 레벨당 [OnlinePlan.lessonsPerLevel]편.
   /// 화상 [defaultSessions]회를 따로 더하면 묶음보다 비싸다.
   final int lecturePrice;
 
-  /// 기본 포함 화상수업 횟수. 묶음 상품 기준.
+  /// 기본 포함 화상수업 횟수. Basic 패키지 기준.
   final int defaultSessions;
 
   /// 회당 금액이 아니라 [price]와 [defaultSessions]를 그대로 받는 화상 상품.
@@ -59,7 +60,7 @@ class OnlineCourse {
         '영어에 자신감을 갖고 싶은 분들께 추천',
       ],
       accentColor: Palette.warning,
-      price: 180000,
+      price: 249000,
       lecturePrice: 99000,
       defaultSessions: 8,
     ),
@@ -77,7 +78,7 @@ class OnlineCourse {
         '말문이 트이는 기초 실력 완성',
       ],
       accentColor: Palette.secondary,
-      price: 200000,
+      price: 269000,
       lecturePrice: 129000,
       defaultSessions: 8,
     ),
@@ -95,8 +96,8 @@ class OnlineCourse {
         '한 단계 더 업그레이드된 영어 실력',
       ],
       accentColor: Palette.primary,
-      price: 200000,
-      lecturePrice: 129000,
+      price: 299000,
+      lecturePrice: 169000,
       defaultSessions: 8,
     ),
     OnlineCourse(
@@ -113,8 +114,8 @@ class OnlineCourse {
         '글로벌 비즈니스 자신감 향상',
       ],
       accentColor: Palette.accent,
-      price: 200000,
-      lecturePrice: 129000,
+      price: 299000,
+      lecturePrice: 169000,
       defaultSessions: 8,
     ),
     OnlineCourse(
@@ -131,7 +132,7 @@ class OnlineCourse {
         '유창하고 세련된 영어 구사 능력 완성',
       ],
       accentColor: Palette.danger,
-      price: 250000,
+      price: 299000,
       lecturePrice: 169000,
       defaultSessions: 8,
     ),
@@ -266,6 +267,16 @@ class OnlineCourse {
 
   String get lecturePriceLabel => OnlinePlan.money(lecturePrice);
 
+  /// 인강+화상 패키지 판매가. [sessions]는 Starter~Intensive 회차.
+  int packageAmount({int? sessions}) {
+    if (fixedSpeakingPrice || isSpeakingProduct) return price;
+    final count = sessions ?? defaultSessions;
+    return AdultBundlePrices.amount(id, count);
+  }
+
+  String packagePriceLabel({int? sessions}) =>
+      OnlinePlan.money(packageAmount(sessions: sessions));
+
   int amountFor(String plan, {int? sessions}) {
     if (fixedSpeakingPrice) return price;
     final kind = OnlinePlan.normalize(plan);
@@ -274,7 +285,7 @@ class OnlineCourse {
       return OnlinePlan.speakingSessionPrice *
           sessionsFor(kind, sessions: sessions);
     }
-    return price;
+    return packageAmount(sessions: sessions);
   }
 
   int sessionsFor(String plan, {int? sessions}) {
@@ -285,7 +296,8 @@ class OnlineCourse {
       final count = sessions ?? defaultSessions;
       return count > 0 ? count : defaultSessions;
     }
-    return sessions ?? defaultSessions;
+    final count = sessions ?? defaultSessions;
+    return AdultBundlePackage.tryBySessions(count)?.sessions ?? defaultSessions;
   }
 
   static OnlineCourse? findById(String id) {
