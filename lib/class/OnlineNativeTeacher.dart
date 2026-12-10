@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/class/TeacherClassBands.dart';
+import 'package:gi_english_website/util/TeacherPhotoStore.dart';
 
 /// 온라인 화상수업용 원어민 강사.
 /// 수강생이 고르는 프로필은 Firestore `native_teacher_accounts`에 저장한다.
@@ -105,14 +106,14 @@ class OnlineNativeTeacher {
     double height = 88,
     BoxFit fit = BoxFit.cover,
   }) {
-    final provider = imageProviderOf(photoUrl);
     final fallback = Image.asset(
       resolvedAsset,
       width: width,
       height: height,
       fit: fit,
     );
-    if (provider != null) {
+    Widget built(ImageProvider? provider) {
+      if (provider == null) return fallback;
       return Image(
         image: provider,
         width: width,
@@ -122,21 +123,41 @@ class OnlineNativeTeacher {
         errorBuilder: (_, __, ___) => fallback,
       );
     }
-    return fallback;
+
+    final sync = imageProviderOf(photoUrl);
+    if (sync != null || !needsAsyncPhotoLoad(photoUrl)) {
+      return built(sync);
+    }
+    return FutureBuilder<Uint8List?>(
+      future: TeacherPhotoStore.loadBytes(photoUrl),
+      builder: (context, snapshot) =>
+          built(imageProviderOf(photoUrl, snapshot.data)),
+    );
   }
 
   Widget photoFill({BoxFit fit = BoxFit.cover}) {
-    final provider = imageProviderOf(photoUrl);
     final fallback = Image.asset(resolvedAsset, fit: fit);
-    final image = provider == null
-        ? fallback
-        : Image(
-            image: provider,
-            fit: fit,
-            gaplessPlayback: true,
-            errorBuilder: (_, __, ___) => fallback,
-          );
-    return SizedBox.expand(child: image);
+    Widget built(ImageProvider? provider) {
+      final image = provider == null
+          ? fallback
+          : Image(
+              image: provider,
+              fit: fit,
+              gaplessPlayback: true,
+              errorBuilder: (_, __, ___) => fallback,
+            );
+      return SizedBox.expand(child: image);
+    }
+
+    final sync = imageProviderOf(photoUrl);
+    if (sync != null || !needsAsyncPhotoLoad(photoUrl)) {
+      return built(sync);
+    }
+    return FutureBuilder<Uint8List?>(
+      future: TeacherPhotoStore.loadBytes(photoUrl),
+      builder: (context, snapshot) =>
+          built(imageProviderOf(photoUrl, snapshot.data)),
+    );
   }
 
   static ImageProvider? imageProviderOf(String url, [Uint8List? bytes]) {
@@ -150,10 +171,22 @@ class OnlineNativeTeacher {
         } catch (_) {}
       }
     }
+    if (TeacherPhotoStore.isRef(value)) {
+      final cached = TeacherPhotoStore.cached(value);
+      if (cached != null && cached.isNotEmpty) return MemoryImage(cached);
+      return null;
+    }
     if (value.startsWith('http://') || value.startsWith('https://')) {
       return NetworkImage(value);
     }
     return null;
+  }
+
+  /// 비동기 로드가 필요한 프로필 사진 참조인지.
+  static bool needsAsyncPhotoLoad(String url) {
+    final value = url.trim();
+    return TeacherPhotoStore.isRef(value) &&
+        TeacherPhotoStore.cached(value) == null;
   }
 
   static void cacheAll(Iterable<OnlineNativeTeacher> teachers) {

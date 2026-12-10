@@ -2494,25 +2494,12 @@ Widget _adminTeacherCirclePhoto({
   Uint8List? bytes,
   double size = 72,
 }) {
-  final provider = OnlineNativeTeacher.imageProviderOf(url, bytes);
-  return ClipOval(
-    child: Container(
-      width: size,
-      height: size,
-      color: Palette.grey100,
-      alignment: Alignment.center,
-      child: provider == null
-          ? Icon(Icons.person, size: size * 0.45, color: Palette.grey400)
-          : Image(
-              image: provider,
-              width: size,
-              height: size,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
-              errorBuilder: (_, __, ___) =>
-                  Icon(Icons.person, size: size * 0.45, color: Palette.grey400),
-            ),
-    ),
+  return ProfileAvatar(
+    photoUrl: url,
+    bytes: bytes,
+    size: size,
+    backgroundColor: Palette.grey100,
+    foregroundColor: Palette.grey400,
   );
 }
 

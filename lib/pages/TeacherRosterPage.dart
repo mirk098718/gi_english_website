@@ -747,20 +747,11 @@ class _TeacherRosterViewState extends State<TeacherRosterView> {
   }
 
   Widget _photo(String url, double size) {
-    final provider = OnlineNativeTeacher.imageProviderOf(url);
-    if (provider == null) {
-      return Container(
-        width: size,
-        height: size,
-        color: Palette.grey200,
-        child: Icon(Icons.person, color: Palette.grey400),
-      );
-    }
-    return Image(
-      image: provider,
-      width: size,
-      height: size,
-      fit: BoxFit.cover,
+    return ProfileAvatar(
+      photoUrl: url,
+      size: size,
+      backgroundColor: Palette.grey200,
+      foregroundColor: Palette.grey400,
     );
   }
 

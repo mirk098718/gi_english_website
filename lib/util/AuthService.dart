@@ -11,6 +11,7 @@ import 'package:gi_english_website/class/OnlineNativeTeacher.dart';
 import 'package:gi_english_website/class/TeacherClassBands.dart';
 import 'package:gi_english_website/firebase_options.dart';
 import 'package:gi_english_website/util/PhoneUtil.dart';
+import 'package:gi_english_website/util/TeacherPhotoStore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 관리 스태프 역할.
@@ -401,6 +402,9 @@ class AuthService {
             bytes: photoBytes,
             fileName: photoFileName ?? 'photo.jpg',
           );
+          if (photoUrl.trim().isEmpty) {
+            return '사진 업로드에 실패했습니다. 다시 시도해 주세요.';
+          }
         } catch (e) {
           return '사진 업로드에 실패했습니다. ${_uploadErrorMessage(e)}';
         }
@@ -1190,6 +1194,12 @@ class AuthService {
         return aName.compareTo(bName);
       });
       await _mergeBankAccounts(list);
+      for (final teacher in list) {
+        final photo = teacher['photoUrl']?.toString() ?? '';
+        if (TeacherPhotoStore.isRef(photo)) {
+          unawaited(TeacherPhotoStore.loadBytes(photo));
+        }
+      }
       return list;
     } catch (e) {
       print('강사 목록 조회 오류: $e');
@@ -1373,11 +1383,29 @@ class AuthService {
       throw Exception('사진이 너무 큽니다. 10MB 이하 파일로 올려 주세요.');
     }
 
-    // 자른 프로필 사진은 작고, 웹 Storage 업로드가 멈추는 경우가 있어 Firestore에 바로 넣는다.
+    // 강사 사진은 admins 문서에 data URL을 넣지 않는다.
+    // 자른 프로필은 작아서 별도 이미지 문서에 두고, photoUrl에는 짧은 참조만 남긴다.
+    if (folder == 'teacher_photos') {
+      if (bytes.length <= 500 * 1024) {
+        return TeacherPhotoStore.storeBytes(bytes);
+      }
+      try {
+        return await _uploadProfilePhotoToStorage(
+          folder: folder,
+          ownerUid: ownerUid,
+          bytes: bytes,
+          fileName: fileName,
+        ).timeout(const Duration(seconds: 20));
+      } catch (e) {
+        print('Storage 강사 사진 업로드 실패, Firestore 이미지 문서로 저장: $e');
+        return TeacherPhotoStore.storeBytes(bytes);
+      }
+    }
+
+    // 회원 사진: 작으면 data URL, 크면 Storage.
     if (bytes.length <= 500 * 1024) {
       return _encodeTeacherPhotoDataUrl(bytes);
     }
-
     try {
       return await _uploadProfilePhotoToStorage(
         folder: folder,
@@ -1386,7 +1414,7 @@ class AuthService {
         fileName: fileName,
       ).timeout(const Duration(seconds: 12));
     } catch (e) {
-      print('Storage 사진 업로드 실패, Firestore로 저장합니다: $e');
+      print('Storage 사진 업로드 실패, data URL로 저장합니다: $e');
       return _encodeTeacherPhotoDataUrl(bytes);
     }
   }
@@ -1591,6 +1619,9 @@ class AuthService {
             bytes: photoBytes,
             fileName: photoFileName ?? 'photo.jpg',
           );
+          if (photoUrl.trim().isEmpty) {
+            return '사진 업로드에 실패했습니다. 다시 시도해 주세요.';
+          }
         } catch (e) {
           return '사진 업로드에 실패했습니다. ${_uploadErrorMessage(e)}';
         }

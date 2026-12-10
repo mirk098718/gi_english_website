@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:gi_english_website/class/OnlineNativeTeacher.dart';
 import 'package:gi_english_website/util/AuthService.dart';
 import 'package:gi_english_website/util/Palette.dart';
+import 'package:gi_english_website/util/TeacherPhotoStore.dart';
 
 class ProfileAvatar extends StatelessWidget {
   final String photoUrl;
@@ -43,24 +44,68 @@ class ProfileAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final provider = OnlineNativeTeacher.imageProviderOf(photoUrl, bytes);
     final initial = AuthService.profileInitial(label);
+    final sync = OnlineNativeTeacher.imageProviderOf(photoUrl, bytes);
+    if (sync != null) {
+      return _circle(
+        child: Image(
+          image: sync,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          errorBuilder: (_, __, ___) => _initial(initial),
+        ),
+        initial: initial,
+      );
+    }
+    if (!OnlineNativeTeacher.needsAsyncPhotoLoad(photoUrl)) {
+      return _circle(child: _initial(initial), initial: initial);
+    }
+    return FutureBuilder<Uint8List?>(
+      future: TeacherPhotoStore.loadBytes(photoUrl),
+      builder: (context, snapshot) {
+        final loaded = snapshot.data;
+        final provider =
+            OnlineNativeTeacher.imageProviderOf(photoUrl, loaded);
+        if (provider == null) {
+          return _circle(
+            child: snapshot.connectionState == ConnectionState.waiting
+                ? SizedBox(
+                    width: size * 0.35,
+                    height: size * 0.35,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: foregroundColor,
+                    ),
+                  )
+                : _initial(initial),
+            initial: initial,
+          );
+        }
+        return _circle(
+          child: Image(
+            image: provider,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => _initial(initial),
+          ),
+          initial: initial,
+        );
+      },
+    );
+  }
+
+  Widget _circle({required Widget child, required String initial}) {
     return ClipOval(
       child: Container(
         width: size,
         height: size,
         color: backgroundColor,
         alignment: Alignment.center,
-        child: provider == null
-            ? _initial(initial)
-            : Image(
-                image: provider,
-                width: size,
-                height: size,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                errorBuilder: (_, __, ___) => _initial(initial),
-              ),
+        child: child,
       ),
     );
   }
