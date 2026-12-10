@@ -204,24 +204,41 @@ void main() {
     expect(find.text('회원가입'), findsOneWidget);
   });
 
-  test('주니어와 재원생 화상 과제 체크는 예약을 막지 않는다', () {
+  test('주니어 화상만 과제 체크가 있고, 둘 다 예약을 막지 않는다', () {
     final junior = OnlineCourse.junior(JuniorOffer.twiceAWeek, quarter: false);
     final freeTalk = OnlineCourse.enrolledFreeTalk;
-    for (final course in [junior, freeTalk]) {
-      final weeks = EnrollmentService.speakingSessionWeeks(course, 2);
-      expect(weeks, hasLength(2));
-      expect(weeks.first.videoUrl, isEmpty);
-      expect(weeks.first.problemLinks, isEmpty);
-      expect(
-        weeks.first.checklistItems.map((item) => item.id),
-        [
-          EnrollmentService.onlineProblemChecklist.id,
-          EnrollmentService.workbookChecklist.id,
-        ],
-      );
-      expect(EnrollmentService.requiredChecklistItems(weeks.first), isEmpty);
-      expect(EnrollmentService.isWeekReadyToBook(weeks.first, const []), isTrue);
-    }
+
+    final juniorWeeks = EnrollmentService.speakingSessionWeeks(junior, 2);
+    expect(juniorWeeks, hasLength(2));
+    expect(juniorWeeks.first.videoUrl, isEmpty);
+    expect(juniorWeeks.first.problemLinks, isEmpty);
+    expect(
+      juniorWeeks.first.checklistItems.map((item) => item.id),
+      [
+        EnrollmentService.onlineProblemChecklist.id,
+        EnrollmentService.workbookChecklist.id,
+      ],
+    );
+    expect(EnrollmentService.tracksAssignmentWork(junior.id), isTrue);
+    expect(EnrollmentService.requiredChecklistItems(juniorWeeks.first), isEmpty);
+    expect(
+      EnrollmentService.isWeekReadyToBook(juniorWeeks.first, const []),
+      isTrue,
+    );
+
+    final freeTalkWeeks =
+        EnrollmentService.speakingSessionWeeks(freeTalk, 2);
+    expect(freeTalkWeeks, hasLength(2));
+    expect(freeTalkWeeks.first.checklistItems, isEmpty);
+    expect(EnrollmentService.tracksAssignmentWork(freeTalk.id), isFalse);
+    expect(
+      EnrollmentService.requiredChecklistItems(freeTalkWeeks.first),
+      isEmpty,
+    );
+    expect(
+      EnrollmentService.isWeekReadyToBook(freeTalkWeeks.first, const []),
+      isTrue,
+    );
   });
 
   testWidgets('과제 체크는 온라인 문제풀이와 교재 풀이로 나뉜다', (tester) async {

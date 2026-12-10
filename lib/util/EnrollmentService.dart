@@ -604,10 +604,13 @@ class EnrollmentService {
         item.id == workbookChecklist.id;
   }
 
-  /// 결제할 때 시간이 고정된 수업의 회차. 인강·퀴즈는 없고 과제 체크만 있다.
+  /// 글리머 주니어만 온라인 문제풀이·교재 풀이 체크가 있다. 재원생 프리토킹에는 없다.
+  static bool tracksAssignmentWork(String courseId) => isJuniorCourse(courseId);
+
+  /// 결제할 때 시간이 고정된 수업의 회차. 인강·퀴즈는 없고, 주니어만 과제 체크가 있다.
   static List<OnlineWeek> speakingSessionWeeks(OnlineCourse course, int total) {
     final count = total < 1 ? 1 : total;
-    final items = course.fixedSpeakingPrice
+    final items = tracksAssignmentWork(course.id)
         ? assignmentChecklists
         : const <WeekChecklistItem>[];
     return [

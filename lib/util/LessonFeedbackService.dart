@@ -449,7 +449,8 @@ class _LessonFeedbackDialogState extends State<LessonFeedbackDialog> {
                     color: Palette.grey600),
               ),
               SizedBox(height: 16),
-              if (course?.fixedSpeakingPrice == true) ...[
+              if (course != null &&
+                  EnrollmentService.tracksAssignmentWork(course.id)) ...[
                 FutureBuilder<WeekProgressRecord?>(
                   future: _assignment,
                   builder: (context, snapshot) {

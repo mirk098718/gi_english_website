@@ -1946,7 +1946,7 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
               ),
               SizedBox(height: 12),
             ],
-            if (widget.course.fixedSpeakingPrice) ...[
+            if (EnrollmentService.tracksAssignmentWork(widget.course.id)) ...[
               AssignmentWorkSection(
                 checkedIds: checked,
                 photoUrls: _assignmentPhotos[week.id] ?? const [],
