@@ -1037,17 +1037,31 @@ exports.listSelectableTeachers = functions
     return { teachers };
   });
 
-function getSmsConfig() {
+/** 승인된 알림톡 템플릿만 연결. 나머지는 기존 문자(SMS) 경로를 쓴다. */
+const ALIMTALK_TEMPLATE_KEYS = {
+  booking_confirmed: "tpl_booking_confirmed",
+  booking_rejected: "tpl_booking_rejected",
+  lesson_reminder: "tpl_lesson_reminder",
+};
+
+function readFunctionsConfig() {
   try {
-    const cfg = functions.config();
-    if (cfg.sms && cfg.sms.key && cfg.sms.secret && cfg.sms.from) {
-      return {
-        apiKey: String(cfg.sms.key),
-        apiSecret: String(cfg.sms.secret),
-        from: String(cfg.sms.from).replace(/[^0-9]/g, ""),
-      };
-    }
-  } catch (_) {}
+    return functions.config() || {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function getSmsConfig() {
+  const cfg = readFunctionsConfig();
+  const sms = cfg.sms || {};
+  if (sms.key && sms.secret && sms.from) {
+    return {
+      apiKey: String(sms.key),
+      apiSecret: String(sms.secret),
+      from: String(sms.from).replace(/[^0-9]/g, ""),
+    };
+  }
   const apiKey = process.env.SOLAPI_API_KEY || "";
   const apiSecret = process.env.SOLAPI_API_SECRET || "";
   const from = (process.env.SOLAPI_FROM || "").replace(/[^0-9]/g, "");
@@ -1055,6 +1069,24 @@ function getSmsConfig() {
     return { apiKey, apiSecret, from };
   }
   return null;
+}
+
+function getAlimtalkConfig() {
+  const cfg = readFunctionsConfig();
+  const sms = cfg.sms || {};
+  const kakao = cfg.kakao || {};
+  const apiKey = String(sms.key || process.env.SOLAPI_API_KEY || "");
+  const apiSecret = String(sms.secret || process.env.SOLAPI_API_SECRET || "");
+  const pfId = String(kakao.pfid || process.env.SOLAPI_PF_ID || "").trim();
+  if (!apiKey || !apiSecret || !pfId) return null;
+
+  const templates = {};
+  for (const [name, configKey] of Object.entries(ALIMTALK_TEMPLATE_KEYS)) {
+    const envName = `SOLAPI_${configKey.toUpperCase()}`;
+    const value = String(kakao[configKey] || process.env[envName] || "").trim();
+    if (value) templates[name] = value;
+  }
+  return { apiKey, apiSecret, pfId, templates };
 }
 
 function normalizePhone(raw) {
@@ -1117,7 +1149,7 @@ function sendSms({ to, text }) {
   });
   const auth = solapiAuth(cfg.apiKey, cfg.apiSecret);
 
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     const req = https.request(
       {
         hostname: "api.solapi.com",
@@ -1149,6 +1181,82 @@ function sendSms({ to, text }) {
     req.on("error", (err) => {
       console.error("SMS 요청 오류", err);
       resolve({ ok: false, error: String(err) });
+    });
+    req.write(body);
+    req.end();
+  });
+}
+
+function alimtalkVariables(variables) {
+  const out = {};
+  const source = variables || {};
+  for (const [key, value] of Object.entries(source)) {
+    const name = String(key || "").trim();
+    if (!name) continue;
+    const token = name.startsWith("#{") ? name : `#{${name}}`;
+    out[token] = String(value == null ? "" : value);
+  }
+  return out;
+}
+
+/** 카카오 알림톡. 문자 대체발송은 끄고(IP 제한), 승인 템플릿만 보낸다. */
+function sendAlimtalk({ to, template, variables }) {
+  const cfg = getAlimtalkConfig();
+  if (!cfg) {
+    console.log("Alimtalk skipped: Solapi 키/채널(pfId) 설정이 없습니다.");
+    return Promise.resolve({ skipped: true });
+  }
+  const templateId = cfg.templates[template];
+  if (!templateId) {
+    console.log("Alimtalk skipped: 템플릿 ID 없음", template);
+    return Promise.resolve({ skipped: true, template });
+  }
+  const body = JSON.stringify({
+    message: {
+      to: normalizePhone(to),
+      type: "ATA",
+      kakaoOptions: {
+        pfId: cfg.pfId,
+        templateId,
+        disableSms: true,
+        variables: alimtalkVariables(variables),
+      },
+    },
+  });
+  const auth = solapiAuth(cfg.apiKey, cfg.apiSecret);
+
+  return new Promise((resolve) => {
+    const req = https.request(
+      {
+        hostname: "api.solapi.com",
+        path: "/messages/v4/send",
+        method: "POST",
+        headers: {
+          Authorization: auth,
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(body),
+        },
+      },
+      (res) => {
+        let raw = "";
+        res.on("data", (chunk) => (raw += chunk));
+        res.on("end", () => {
+          let json = {};
+          try {
+            json = JSON.parse(raw || "{}");
+          } catch (_) {}
+          if (res.statusCode >= 200 && res.statusCode < 300) {
+            resolve({ ok: true, body: json, template });
+          } else {
+            console.error("Alimtalk 전송 실패", template, res.statusCode, json);
+            resolve({ ok: false, status: res.statusCode, body: json, template });
+          }
+        });
+      }
+    );
+    req.on("error", (err) => {
+      console.error("Alimtalk 요청 오류", template, err);
+      resolve({ ok: false, error: String(err), template });
     });
     req.write(body);
     req.end();
@@ -1414,14 +1522,13 @@ exports.onWeekBookingUpdated = functions
 
     const phone = await memberPhone(userId, after.phone);
     if (phone) {
-      await sendSms({
+      await sendAlimtalk({
         to: phone,
-        text: confirmed
-          ? `[글림교육] ${when} 화상수업이 확정되었습니다. 내 강의실에서 확인해 주세요.`
-          : `[글림교육] ${when} 예약이 거절되었습니다. 다른 시간을 다시 신청해 주세요.`,
+        template: confirmed ? "booking_confirmed" : "booking_rejected",
+        variables: { 일시: when },
       });
     } else {
-      console.log("학생 연락처가 없어 SMS를 건너뜁니다.", userId);
+      console.log("학생 연락처가 없어 알림톡을 건너뜁니다.", userId);
     }
     return null;
   });
@@ -1480,22 +1587,32 @@ exports.sendLessonReminders = functions
 
       const studentPhone = await memberPhone(userId, data.phone);
       if (studentPhone) {
-        await sendSms({
+        await sendAlimtalk({
           to: studentPhone,
-          text: `[글림교육] ${studentBody}`,
+          template: "lesson_reminder",
+          variables: {
+            안내: "5분 뒤 화상수업이 시작됩니다.",
+            일시: when,
+            행동: "내 강의실에서 입장해 주세요.",
+          },
         });
       } else {
-        console.log("학생 연락처가 없어 5분 전 SMS를 건너뜁니다.", userId);
+        console.log("학생 연락처가 없어 5분 전 알림톡을 건너뜁니다.", userId);
       }
 
       const staffPhone = await teacherPhone(teacherUid);
       if (staffPhone) {
-        await sendSms({
+        await sendAlimtalk({
           to: staffPhone,
-          text: `[글림교육] ${teacherBody}`,
+          template: "lesson_reminder",
+          variables: {
+            안내: `5분 뒤 ${student}님 화상수업이 시작됩니다.`,
+            일시: when,
+            행동: "호스트로 입장해 주세요.",
+          },
         });
       } else {
-        console.log("강사 연락처가 없어 5분 전 SMS를 건너뜁니다.", teacherUid);
+        console.log("강사 연락처가 없어 5분 전 알림톡을 건너뜁니다.", teacherUid);
       }
       sent += 1;
     }
