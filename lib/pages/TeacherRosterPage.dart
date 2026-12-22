@@ -316,10 +316,12 @@ class _TeacherRosterViewState extends State<TeacherRosterView> {
     final url = EnrollmentService.meetingUrlForBooking(
       courseId: booking.courseId,
       bookingId: booking.id,
+      meetingBookingId: booking.meetingBookingId,
     );
     final session = _sessionFor(booking);
-    final openUrl =
-        (session != null && session.meetingUrl.trim().isNotEmpty)
+    final openUrl = booking.meetingBookingId.trim().isNotEmpty
+        ? url
+        : (session != null && session.meetingUrl.trim().isNotEmpty)
             ? session.meetingUrl
             : url;
     await JitsiJoin.open(
@@ -1038,7 +1040,7 @@ class _TeacherRosterViewState extends State<TeacherRosterView> {
                   ),
                 if (_teacherUid.isNotEmpty) SizedBox(height: 12),
                 if (lessons.every(
-                    (b) => b.isCancelled || b.status == 'rejected'))
+                    (b) => b.isCancelled || b.status == 'rejected' || b.isAppliedChangeRequest))
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
@@ -1075,7 +1077,7 @@ class _TeacherRosterViewState extends State<TeacherRosterView> {
     final open = <WeekBooking>[];
     final finished = <WeekBooking>[];
     for (final booking in lessons) {
-      if (booking.isCancelled || booking.status == 'rejected') continue;
+      if (booking.isCancelled || booking.status == 'rejected' || booking.isAppliedChangeRequest) continue;
       if (_bookingCompleted(booking)) {
         finished.add(booking);
       } else {

@@ -1432,7 +1432,11 @@ async function ensureSessionForBooking(bookingId, data) {
     courseId,
     title: titleParts.join(" · "),
     order: weekNumber > 0 ? weekNumber : 1,
-    meetingUrl: "https://meet.jit.si/GleamIsland-" + courseId + "-" + bookingId,
+    meetingUrl:
+      "https://meet.jit.si/GleamIsland-" +
+      courseId +
+      "-" +
+      (String((data && data.meetingBookingId) || "").trim() || bookingId),
     isLive: false,
     scheduledAt: scheduled ? admin.firestore.Timestamp.fromDate(scheduled) : null,
     bookingId,
@@ -1497,6 +1501,65 @@ exports.onWeekBookingUpdated = functions
             text: `[글림교육] ${student}님이 ${when} 예약을 취소했습니다. 그 시간은 다시 열렸습니다.`,
           });
         }
+      }
+      return null;
+    }
+
+    const timeChanged =
+      before.status === after.status &&
+      after.status === "confirmed" &&
+      (String(before.time || "") !== String(after.time || "") ||
+        formatLessonWhen(before) !== formatLessonWhen(after));
+    if (timeChanged) {
+      const userId = String(after.userId || "");
+      const courseId = String(after.courseId || "");
+      const weekNumber = Number(after.weekNumber || 0);
+      if (userId && courseId && weekNumber > 0 && after.date) {
+        const enrollments = await admin
+          .firestore()
+          .collection("enrollments")
+          .where("userId", "==", userId)
+          .where("courseId", "==", courseId)
+          .get();
+        for (const doc of enrollments.docs) {
+          const plan = (doc.data() || {}).sessionPlan;
+          if (!Array.isArray(plan)) continue;
+          let changed = false;
+          const next = plan.map((item) => {
+            if (item && Number(item.weekNumber) === weekNumber) {
+              changed = true;
+              return { ...item, date: after.date, time: String(after.time || "") };
+            }
+            return item;
+          });
+          if (changed) {
+            await doc.ref.update({
+              sessionPlan: next,
+              updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+            });
+          }
+        }
+      }
+      const sessionId = String(after.sessionId || sessionIdForBooking(bookingId));
+      const scheduled = scheduledAtFromBooking(after);
+      if (scheduled) {
+        await admin.firestore().collection("online_sessions").doc(sessionId).set(
+          {
+            scheduledAt: admin.firestore.Timestamp.fromDate(scheduled),
+            bookingId,
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }
+      if (userId && after.rescheduleNote === "수강생 시간 변경 요청을 강사가 확정") {
+        await writeNotification({
+          userId,
+          title: "시간 변경이 확정되었습니다",
+          body: `강사가 시간 변경을 확인했습니다. 수업은 ${formatLessonWhen(after)}에 진행됩니다.`,
+          type: "booking_confirmed",
+          bookingId,
+        });
       }
       return null;
     }
@@ -1782,10 +1845,21 @@ async function creditEnrollmentFromRating(rating, ratingId) {
       return;
     }
 
-    // 회차 번호가 있으면 그 회차까지 이수로 맞춘다.
-    // (+1만 하면 4회차만 평가했을 때 진도가 1로 남아 화면이 그대로다.)
-    const weekTarget = weekNumber > 0 ? weekNumber : current + 1;
-    const next = Math.min(Math.max(current, weekTarget), total);
+    // 평가 한 번은 이수 1회만 올린다.
+    // 회차 번호까지 맞추면, 번호가 뒤로 밀린 수업 하나 때문에 진도가 건너뛴다.
+    if (booking.status === "cancelled" || booking.status === "rejected") {
+      tx.set(
+        ratingRef,
+        {
+          sessionCredited: true,
+          creditedAt: admin.firestore.FieldValue.serverTimestamp(),
+          creditSkipped: "cancelled_booking",
+        },
+        { merge: true }
+      );
+      return;
+    }
+    const next = Math.min(current + 1, total);
     if (next <= current) {
       if (sessionSnap.exists) {
         tx.update(sessionRef, {

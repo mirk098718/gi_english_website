@@ -427,7 +427,6 @@ service cloud.firestore {
       allow create: if (isLoggedIn()
           && request.resource.data.userId == request.auth.uid
           && request.resource.data.status == 'pending')
-        || studentCreatesFixedReplacement(bookingId)
         || studentCreatesTeacherChangeAcceptance(bookingId)
         || ownerCreatesConfirmedFixedBooking()
         || ownerCreatesRescheduleBooking();
@@ -438,7 +437,6 @@ service cloud.firestore {
              || resource.data.nativeTeacherUid == request.auth.uid))
         || studentCancelsOwnBooking()
         || studentRetargetsOwnFutureBooking()
-        || studentReplacesFixedBooking(bookingId)
         || studentCancelsForTeacherChange(bookingId)
         || studentReleasesUnpaidFixedHold();
 

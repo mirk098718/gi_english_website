@@ -679,6 +679,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
       if (!_belongsOnMyCalendar(booking)) continue;
       if (EnrollmentService.dateOnly(booking.date) != day) continue;
       if (booking.time.trim() != time.trim()) continue;
+      if (booking.isAppliedChangeRequest) continue;
       if (booking.isPending) return booking;
       if (booking.isConfirmed) confirmed ??= booking;
       if (booking.status == 'rejected') rejected ??= booking;
@@ -717,6 +718,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
     final url = EnrollmentService.meetingUrlForBooking(
       courseId: booking.courseId,
       bookingId: booking.id,
+      meetingBookingId: booking.meetingBookingId,
     );
     _toast(tf(context, '{p0} 화상수업을 엽니다.', {'p0': booking.memberName.isEmpty ? tr(context, '수강생'): booking.memberName}));
     // 팝업 차단을 피하려고 클릭 직후 바로 URL을 연다.
@@ -1066,7 +1068,12 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
       _toast(error, error: true);
       return;
     }
-    _toast(tr(context, '예약을 확인했습니다. 화상수업 회차가 자동 생성되었고 수강생에게 확정 알림을 보냅니다.'));
+    _toast(tr(
+      context,
+      booking.isPendingStudentTimeChange
+          ? '시간 변경을 확정했습니다. 원래 수업이 요청한 시간으로 옮겨졌습니다.'
+          : '예약을 확인했습니다. 화상수업 회차가 자동 생성되었고 수강생에게 확정 알림을 보냅니다.',
+    ));
     await _refresh();
   }
 
@@ -1076,7 +1083,12 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
       _toast(error, error: true);
       return;
     }
-    _toast(tr(context, '예약을 거절했습니다. 해당 시간은 다시 열리고 수강생에게 알림을 보냅니다.'));
+    _toast(tr(
+      context,
+      booking.isPendingStudentTimeChange
+          ? '시간 변경 요청을 거절했습니다. 원래 수업 시간은 그대로입니다.'
+          : '예약을 거절했습니다. 해당 시간은 다시 열리고 수강생에게 알림을 보냅니다.',
+    ));
     await _refresh();
   }
 
@@ -1242,7 +1254,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
     }
     for (final booking in _bookings) {
       if (!_belongsOnMyCalendar(booking)) continue;
-      if (booking.isCancelled || booking.status == 'rejected') continue;
+      if (booking.isCancelled || booking.status == 'rejected' || booking.isAppliedChangeRequest) continue;
       if (EnrollmentService.dateOnly(booking.date) == date) return true;
     }
     return false;
@@ -1259,7 +1271,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
     }
     for (final booking in _bookings) {
       if (!_belongsOnMyCalendar(booking)) continue;
-      if (booking.isCancelled || booking.status == 'rejected') continue;
+      if (booking.isCancelled || booking.status == 'rejected' || booking.isAppliedChangeRequest) continue;
       if (EnrollmentService.dateOnly(booking.date) != date) continue;
       if (booking.time.trim().isNotEmpty) times.add(booking.time.trim());
     }
@@ -1564,7 +1576,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
     final list = <WeekBooking>[];
     for (final booking in _bookings) {
       if (!_belongsOnMyCalendar(booking)) continue;
-      if (booking.isCancelled || booking.status == 'rejected') continue;
+      if (booking.isCancelled || booking.status == 'rejected' || booking.isAppliedChangeRequest) continue;
       if (EnrollmentService.dateOnly(booking.date) != date) continue;
       list.add(booking);
     }
@@ -2876,6 +2888,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
   }
 
   _OverviewKind? _overviewKindOf(WeekBooking booking) {
+    if (booking.isAppliedChangeRequest) return null;
     if (booking.isCancelled || booking.status == 'rejected') {
       return _OverviewKind.cancelled;
     }
@@ -3261,6 +3274,29 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
               '${EnrollmentService.formatBookingDate(booking.date)} ${EnrollmentService.formatBookingTime(booking.time)}',
               style: TextStyle(fontFamily: "Jalnan", fontSize: 15),
             ),
+            if (booking.isPendingStudentTimeChange) ...[
+              SizedBox(height: 4),
+              Text(
+                booking.changeFromDate == null
+                    ? tr(context, '수강생 시간 변경 요청 · 확인 전에는 원래 시간이 유지됩니다.')
+                    : tf(
+                        context,
+                        '수강생 시간 변경 요청 · 원래 시간 {p0} {p1}. 확인 전에는 원래 시간이 유지됩니다.',
+                        {
+                          'p0': EnrollmentService.formatBookingDate(
+                              booking.changeFromDate!),
+                          'p1': EnrollmentService.formatBookingTime(
+                              booking.changeFromTime),
+                        },
+                      ),
+                style: TextStyle(
+                  fontFamily: "NotoSansKR",
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: Palette.warning,
+                ),
+              ),
+            ],
             if (PhoneUtil.isValid(booking.phone)) ...[
               SizedBox(height: 4),
               Text(

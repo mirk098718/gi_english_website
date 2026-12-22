@@ -418,10 +418,21 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
   }
 
   WeekBooking? _bookingFor(String weekId) {
+    WeekBooking? pending;
     for (final booking in _bookings) {
-      if (booking.weekId == weekId &&
-          (booking.isPending || booking.isConfirmed)) {
-        return booking;
+      if (booking.weekId != weekId) continue;
+      if (booking.isPendingStudentTimeChange) continue;
+      if (booking.isConfirmed) return booking;
+      if (booking.isPending) pending ??= booking;
+    }
+    return pending;
+  }
+
+  WeekBooking? _pendingTimeChangeFor(WeekBooking booking) {
+    for (final item in _bookings) {
+      if (item.isPendingStudentTimeChange &&
+          item.replacesBookingId == booking.id) {
+        return item;
       }
     }
     return null;
@@ -548,7 +559,7 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          error ?? tr(context, "예약 시간을 옮겼습니다. 강사 확인을 기다려 주세요."),
+          error ?? tr(context, "시간 변경을 요청했습니다. 강사가 확인해야 변경이 확정됩니다."),
           style: TextStyle(fontFamily: "NotoSansKR"),
         ),
         backgroundColor: error == null ? Palette.success : Palette.danger,
@@ -588,7 +599,7 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          error ?? tr(context, "대체 시간을 골랐습니다. 그 회차만 옮겼습니다."),
+          error ?? tr(context, "시간 변경을 요청했습니다. 강사가 확인해야 변경이 확정됩니다."),
           style: TextStyle(fontFamily: "NotoSansKR"),
         ),
         backgroundColor: error == null ? Palette.success : Palette.danger,
@@ -822,14 +833,22 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
   }
 
   String _joinUrlForBooking(WeekBooking booking) {
+    final courseId = booking.courseId.isNotEmpty
+        ? booking.courseId
+        : widget.course.id;
+    if (booking.meetingBookingId.trim().isNotEmpty) {
+      return EnrollmentService.meetingUrlForBooking(
+        courseId: courseId,
+        bookingId: booking.id,
+        meetingBookingId: booking.meetingBookingId,
+      );
+    }
     final session = _sessionForBooking(booking);
     if (session != null && session.meetingUrl.trim().isNotEmpty) {
       return session.meetingUrl;
     }
     return EnrollmentService.meetingUrlForBooking(
-      courseId: booking.courseId.isNotEmpty
-          ? booking.courseId
-          : widget.course.id,
+      courseId: courseId,
       bookingId: booking.id,
     );
   }
@@ -1618,7 +1637,26 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
         open.add(week);
       }
     }
-    open.sort((a, b) => a.weekNumber.compareTo(b.weekNumber));
+    // 회차 번호와 날짜가 어긋나도, 날짜가 가장 가까운 수업을 맨 위에 둔다.
+    DateTime? startOf(OnlineWeek week) {
+      final booking = _bookingFor(week.id);
+      if (booking == null) return null;
+      return EnrollmentService.bookingDateTime(booking.date, booking.time);
+    }
+
+    open.sort((a, b) {
+      final left = startOf(a);
+      final right = startOf(b);
+      if (left != null && right != null) {
+        final byTime = left.compareTo(right);
+        if (byTime != 0) return byTime;
+      } else if (left != null) {
+        return -1;
+      } else if (right != null) {
+        return 1;
+      }
+      return a.weekNumber.compareTo(b.weekNumber);
+    });
     finished.sort((a, b) => b.weekNumber.compareTo(a.weekNumber));
     final focus = open.isEmpty ? null : open.first;
     final later =
@@ -2537,6 +2575,26 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
                 height: 1.5,
               ),
             ),
+            if (_pendingTimeChangeFor(existing) case final change?) ...[
+              SizedBox(height: 4),
+              Text(
+                tf(
+                  context,
+                  '시간 변경 요청: {p0} {p1} · 강사 확인 대기. 확인 전에는 원래 시간이 유지됩니다.',
+                  {
+                    'p0': EnrollmentService.formatBookingDate(change.date),
+                    'p1': EnrollmentService.formatBookingTime(change.time),
+                  },
+                ),
+                style: TextStyle(
+                  fontFamily: "NotoSansKR",
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Palette.warning,
+                  height: 1.45,
+                ),
+              ),
+            ],
             if (session != null) ...[
               SizedBox(height: 4),
               Text(
