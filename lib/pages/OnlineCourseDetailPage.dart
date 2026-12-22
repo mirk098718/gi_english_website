@@ -2273,7 +2273,23 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
         matched.add(session.id);
       }
     }
-    return _sessions.where((session) => !matched.contains(session.id)).toList();
+    return _sessions.where((session) {
+      if (matched.contains(session.id)) return false;
+      // 취소된 예약의 화상 회차는 회차 목록에서 빠지므로,
+      // 아래에 수업 예정으로 다시 나오지 않게 한다.
+      if (session.cancelled) return false;
+      if (session.bookingId.isNotEmpty) {
+        for (final booking in _bookings) {
+          if (booking.id != session.bookingId) continue;
+          if (booking.isCancelled ||
+              booking.status == 'rejected' ||
+              booking.isAppliedChangeRequest) {
+            return false;
+          }
+        }
+      }
+      return true;
+    }).toList();
   }
 
   /// 인강 · 문제 · 체크 다음, 강사 피드백 앞에 두는 이 회차의 화상수업.
