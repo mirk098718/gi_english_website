@@ -944,8 +944,10 @@ class EnrollmentService {
   }
 
   /// 수강생 화면: 컨펌된 예약 회차만 노출. 수동으로 미리 만든 빈 회차는 숨김.
+  /// 취소된 화상 회차는 수강생 화면에 넣지 않는다.
   static List<OnlineSession> filterSessionsForStudent(
       List<OnlineSession> sessions) {
+    sessions = sessions.where((session) => !session.cancelled).toList();
     final booked =
         sessions.where((session) => session.bookingId.isNotEmpty).toList();
     if (booked.isNotEmpty) return booked;
@@ -1586,16 +1588,14 @@ class EnrollmentService {
           .where('userId', isEqualTo: userId)
           .get();
 
-      DocumentReference? existingRef;
       for (final doc in existing.docs) {
-        if (doc.data()['courseId']?.toString() == courseId) {
-          existingRef = doc.reference;
-          break;
+        if (doc.data()['courseId']?.toString() != courseId) continue;
+        if (doc.data()['isActive'] == false) {
+          final removed = await removeEnrollment(doc.id);
+          if (removed != null) return removed;
+          continue;
         }
-      }
-
-      if (existingRef != null) {
-        return '이미 배정된 과정입니다. 회원의 배정 목록에서 변경 또는 복구해주세요.';
+        return '이미 배정된 과정입니다. 회원의 배정 목록에서 변경하거나 배정 취소한 뒤 다시 배정해 주세요.';
       }
 
       final minutes = resolveLessonMinutes(
@@ -1717,10 +1717,14 @@ class EnrollmentService {
             .collection('enrollments')
             .where('userId', isEqualTo: userId)
             .get();
-        final duplicated = userEnrollments.docs.any((doc) =>
-            doc.id != enrollmentId &&
-            doc.data()['courseId']?.toString() == courseId);
-        if (duplicated) {
+        for (final doc in userEnrollments.docs) {
+          if (doc.id == enrollmentId) continue;
+          if (doc.data()['courseId']?.toString() != courseId) continue;
+          if (doc.data()['isActive'] == false) {
+            final removed = await removeEnrollment(doc.id);
+            if (removed != null) return removed;
+            continue;
+          }
           return '해당 회원에게 이미 배정된 과정입니다.';
         }
       }
@@ -1888,13 +1892,211 @@ class EnrollmentService {
     }
   }
 
-  static Future<String?> deleteEnrollment(String enrollmentId) async {
+  static Future<String?> deleteEnrollment(String enrollmentId) =>
+      removeEnrollment(enrollmentId);
+
+  /// 배정을 취소하면 수강 배정과 그 수업 기록을 모두 지운다.
+  /// 결제 주문 기록은 남겨 둔다.
+  static Future<String?> removeEnrollment(String enrollmentId) async {
+    if (enrollmentId.trim().isEmpty) return '수강 배정 정보가 올바르지 않습니다.';
+    if (!await AuthService.isAdmin()) {
+      return '메인 관리자만 배정을 취소할 수 있습니다.';
+    }
     try {
-      await _firestore.collection('enrollments').doc(enrollmentId).delete();
+      final enrollmentRef =
+          _firestore.collection('enrollments').doc(enrollmentId);
+      final enrollment = await enrollmentRef.get();
+      if (!enrollment.exists) return null;
+      final data = enrollment.data() ?? {};
+      final userId = data['userId']?.toString() ?? '';
+      final courseId = data['courseId']?.toString() ?? '';
+      if (userId.isEmpty || courseId.isEmpty) {
+        await enrollmentRef.delete();
+        return null;
+      }
+
+      final siblings = await _firestore
+          .collection('enrollments')
+          .where('userId', isEqualTo: userId)
+          .get();
+      final otherActive = siblings.docs.any((doc) =>
+          doc.id != enrollmentId &&
+          doc.data()['courseId']?.toString() == courseId &&
+          doc.data()['isActive'] != false);
+
+      final doomed = <DocumentReference<Map<String, dynamic>>>[];
+      final seen = <String>{};
+      void mark(DocumentReference<Map<String, dynamic>> ref) {
+        if (seen.add(ref.path)) doomed.add(ref);
+      }
+
+      for (final name in const [
+        'session_logs',
+        'week_progress',
+        'assignment_photos',
+      ]) {
+        final children = await enrollmentRef.collection(name).get();
+        for (final child in children.docs) {
+          mark(child.reference);
+        }
+      }
+
+      final bookingIds = <String>{};
+      final sessionIds = <String>{};
+      if (!otherActive) {
+        final bookings = await _firestore
+            .collection('week_bookings')
+            .where('userId', isEqualTo: userId)
+            .get();
+        for (final doc in bookings.docs) {
+          final booking = doc.data();
+          final bookingCourse = booking['courseId']?.toString() ?? '';
+          final bookingEnrollment = booking['enrollmentId']?.toString() ?? '';
+          final belongs = bookingEnrollment.isNotEmpty
+              ? bookingEnrollment == enrollmentId
+              : bookingCourse == courseId;
+          if (!belongs) continue;
+          bookingIds.add(doc.id);
+          final sessionId = booking['sessionId']?.toString() ?? '';
+          if (sessionId.isNotEmpty) sessionIds.add(sessionId);
+          mark(doc.reference);
+
+          final teacherUids = <String>{
+            booking['teacherId']?.toString() ?? '',
+            booking['nativeTeacherUid']?.toString() ?? '',
+            booking['assignedTeacherUid']?.toString() ?? '',
+            booking['rosterTeacherId']?.toString() ?? '',
+          }..remove('');
+          final dateRaw = booking['date'];
+          final time = booking['time']?.toString() ?? '';
+          if (dateRaw is Timestamp && time.isNotEmpty) {
+            final day = dateOnly(dateRaw.toDate());
+            for (final teacherUid in teacherUids) {
+              final slotRef = _firestore
+                  .collection('teacher_occupied_slots')
+                  .doc(TeacherScheduleService.docId(teacherUid, day, time));
+              final slot = await slotRef.get();
+              if (!slot.exists) continue;
+              final slotBooking = slot.data()?['bookingId']?.toString() ?? '';
+              if (slotBooking.isEmpty || slotBooking == doc.id) {
+                mark(slotRef);
+              }
+            }
+          }
+        }
+
+        final sessions = await _firestore
+            .collection('online_sessions')
+            .where('userId', isEqualTo: userId)
+            .get();
+        for (final doc in sessions.docs) {
+          final session = doc.data();
+          final sessionCourse = session['courseId']?.toString() ?? '';
+          final sessionBooking = session['bookingId']?.toString() ?? '';
+          final sessionEnrollment =
+              session['enrollmentId']?.toString() ?? '';
+          final belongs = sessionEnrollment.isNotEmpty
+              ? sessionEnrollment == enrollmentId
+              : (sessionCourse == courseId ||
+                  (sessionBooking.isNotEmpty &&
+                      bookingIds.contains(sessionBooking)));
+          if (!belongs) continue;
+          sessionIds.add(doc.id);
+          mark(doc.reference);
+        }
+        for (final sessionId in sessionIds) {
+          final ref = _firestore.collection('online_sessions').doc(sessionId);
+          if (seen.contains(ref.path)) continue;
+          final snap = await ref.get();
+          if (!snap.exists) continue;
+          final sessionUser = snap.data()?['userId']?.toString() ?? '';
+          if (sessionUser.isNotEmpty && sessionUser != userId) continue;
+          mark(ref);
+        }
+
+        for (final name in const ['lesson_ratings', 'lesson_feedbacks']) {
+          final records = await _firestore
+              .collection(name)
+              .where('userId', isEqualTo: userId)
+              .get();
+          for (final doc in records.docs) {
+            final item = doc.data();
+            final itemCourse = item['courseId']?.toString() ?? '';
+            final itemBooking = item['bookingId']?.toString() ?? '';
+            final belongs = itemCourse == courseId ||
+                bookingIds.contains(doc.id) ||
+                (itemBooking.isNotEmpty && bookingIds.contains(itemBooking));
+            if (belongs) mark(doc.reference);
+          }
+        }
+
+        final materials = await _firestore
+            .collection('lesson_materials')
+            .where('enrollmentId', isEqualTo: enrollmentId)
+            .get();
+        for (final doc in materials.docs) {
+          mark(doc.reference);
+        }
+        final userMaterials = await _firestore
+            .collection('lesson_materials')
+            .where('userId', isEqualTo: userId)
+            .get();
+        for (final doc in userMaterials.docs) {
+          final item = doc.data();
+          final itemEnrollment = item['enrollmentId']?.toString() ?? '';
+          final itemBooking = item['bookingId']?.toString() ?? '';
+          if (itemEnrollment == enrollmentId ||
+              (itemEnrollment.isEmpty &&
+                  itemBooking.isNotEmpty &&
+                  bookingIds.contains(itemBooking))) {
+            mark(doc.reference);
+          }
+        }
+
+        final requests = await _firestore
+            .collection('schedule_change_requests')
+            .where('studentUid', isEqualTo: userId)
+            .get();
+        for (final doc in requests.docs) {
+          final bookingId = doc.data()['bookingId']?.toString() ?? '';
+          if (bookingId.isNotEmpty && bookingIds.contains(bookingId)) {
+            mark(doc.reference);
+          }
+        }
+      } else {
+        final materials = await _firestore
+            .collection('lesson_materials')
+            .where('enrollmentId', isEqualTo: enrollmentId)
+            .get();
+        for (final doc in materials.docs) {
+          mark(doc.reference);
+        }
+      }
+
+      for (var i = 0; i < doomed.length; i += 400) {
+        final end = i + 400 > doomed.length ? doomed.length : i + 400;
+        final batch = _firestore.batch();
+        for (final ref in doomed.sublist(i, end)) {
+          batch.delete(ref);
+        }
+        await batch.commit();
+      }
+      await enrollmentRef.delete();
       return null;
     } catch (e) {
       print('수강 배정 삭제 오류: $e');
-      return '수강 배정 삭제에 실패했습니다.';
+      return '배정을 지우지 못했습니다. 다시 시도해 주세요.';
+    }
+  }
+
+  /// 예전에 배정 취소로 남아 있던 비활성 배정을 정리한다.
+  static Future<void> purgeInactiveEnrollments(
+    Iterable<EnrollmentRecord> records,
+  ) async {
+    if (!await AuthService.isAdmin()) return;
+    for (final record in records) {
+      if (record.isActive) continue;
+      await removeEnrollment(record.id);
     }
   }
 
@@ -3060,6 +3262,31 @@ class EnrollmentService {
   static Future<List<WeekBooking>> weekBookingsForUser(String userId) async {
     if (userId.isEmpty) return [];
     try {
+      final staffUid = await AuthService.currentStaffUid();
+      final teacherView = staffUid.isNotEmpty &&
+          staffUid != userId &&
+          await AuthService.isStaff() &&
+          !await AuthService.isAdmin();
+      if (teacherView) {
+        final byId = <String, WeekBooking>{};
+        for (final field in const [
+          'teacherId',
+          'nativeTeacherUid',
+          'rosterTeacherId',
+        ]) {
+          final snapshot = await _firestore
+              .collection('week_bookings')
+              .where(field, isEqualTo: staffUid)
+              .get();
+          for (final doc in snapshot.docs) {
+            final booking = WeekBooking.fromMap(doc.id, doc.data());
+            if (booking.userId == userId) byId[booking.id] = booking;
+          }
+        }
+        final list = byId.values.toList();
+        list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+        return list;
+      }
       final snapshot = await _firestore
           .collection('week_bookings')
           .where('userId', isEqualTo: userId)

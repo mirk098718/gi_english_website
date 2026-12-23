@@ -21,6 +21,7 @@ import 'package:gi_english_website/util/TeacherPayroll.dart';
 import 'package:gi_english_website/util/TeacherScheduleService.dart';
 import 'package:gi_english_website/util/JitsiJoin.dart';
 import 'package:gi_english_website/util/LessonMaterialService.dart';
+import 'package:gi_english_website/widget/AdminTeacherReplaceDialog.dart';
 import 'package:gi_english_website/widget/LessonMaterialPanel.dart';
 import 'package:gi_english_website/widget/TeacherMonthLessonSummary.dart';
 import 'package:gi_english_website/pages/StudentDetailPage.dart';
@@ -371,6 +372,19 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
                   ),
                   onTap: () => Navigator.pop(sheetContext, 'enter'),
                 ),
+              if (_isOwner && (booking.isPending || booking.isConfirmed))
+                ListTile(
+                  leading: Icon(Icons.swap_horiz),
+                  title: Text(
+                    tr(context, '강사 교체'),
+                    style: TextStyle(fontFamily: 'NotoSansKR'),
+                  ),
+                  subtitle: Text(
+                    tr(context, '이 수업의 강사를 지금 바로 바꿉니다.'),
+                    style: TextStyle(fontFamily: 'NotoSansKR', fontSize: 12),
+                  ),
+                  onTap: () => Navigator.pop(sheetContext, 'teacher'),
+                ),
               if (_canOfferReschedule(booking))
                 ListTile(
                   leading: Icon(Icons.schedule),
@@ -403,6 +417,28 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
     if (action == 'reschedule') {
       await _promptReschedule(booking);
     }
+    if (action == 'teacher') {
+      await _replaceBookingTeacher(booking);
+    }
+  }
+
+  Future<void> _replaceBookingTeacher(WeekBooking booking) async {
+    if (!_isOwner) return;
+    final enrollment = _enrollmentFor(booking);
+    final saved = await AdminTeacherReplaceDialog.show(
+      context,
+      enrollmentId: enrollment?.id ?? '',
+      userId: booking.userId,
+      courseId: booking.courseId,
+      currentTeacherId: booking.teacherId.isNotEmpty
+          ? booking.teacherId
+          : booking.nativeTeacherUid,
+      bookingId: booking.id,
+      title:
+          '${booking.memberName.isNotEmpty ? booking.memberName : booking.userId} · ${EnrollmentService.formatBookingDate(booking.date)} ${EnrollmentService.formatBookingTime(booking.time)}',
+    );
+    if (!saved || !mounted) return;
+    await _refresh();
   }
 
   Future<void> _promptReschedule(WeekBooking booking) async {
@@ -797,7 +833,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
     if (_saving) return;
     final existing = _bookingAt(date, time);
     if (existing != null) {
-      if (_isOwner && _canOfferReschedule(existing)) {
+      if (_isOwner && (existing.isPending || existing.isConfirmed)) {
         await _promptOwnerBookingActions(existing);
         return;
       }
@@ -3371,6 +3407,20 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
                 );
               },
             ),
+            if (_isOwner && (booking.isPending || booking.isConfirmed)) ...[
+              SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: () => _replaceBookingTeacher(booking),
+                  icon: Icon(Icons.swap_horiz, size: 16),
+                  label: Text(
+                    tr(context, '강사 교체'),
+                    style: TextStyle(fontFamily: 'NotoSansKR'),
+                  ),
+                ),
+              ),
+            ],
             if (!archive && _canOfferReschedule(booking)) ...[
               SizedBox(height: 10),
               if (booking.hasTeacherChangeRequest)

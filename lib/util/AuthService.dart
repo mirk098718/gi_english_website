@@ -508,7 +508,7 @@ class AuthService {
   static Future<String?> assignMemberToTeacher({
     required String memberId,
     required String teacherId,
-    bool moveConfirmed = false,
+    bool moveConfirmed = true,
   }) async {
     try {
       if (memberId.trim().isEmpty) {
@@ -582,6 +582,7 @@ class AuthService {
           'nativeTeacherId': profileId,
           'nativeTeacherName': name,
           'nativeTeacherUid': teacherId,
+          'adminTeacherOverride': false,
           'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
       }
@@ -590,11 +591,27 @@ class AuthService {
           .collection('week_bookings')
           .where('userId', isEqualTo: memberId)
           .get();
+      final conducted = await _conductedBookingIds(memberId);
       for (final doc in bookings.docs) {
         final data = doc.data();
         final status = data['status']?.toString() ?? '';
-        if (status == 'rejected') continue;
+        if (status == 'rejected' ||
+            status == 'cancelled' ||
+            status == 'applied') {
+          continue;
+        }
         if (status == 'confirmed' && !moveConfirmed) continue;
+        if (_keepConductedLesson(
+          bookingId: doc.id,
+          data: data,
+          conducted: conducted,
+          nextTeacherId: teacherId,
+        )) {
+          await doc.reference.set({
+            'adminTeacherOverride': true,
+          }, SetOptions(merge: true));
+          continue;
+        }
         final oldUid = (data['teacherId']?.toString().trim().isNotEmpty == true)
             ? data['teacherId'].toString()
             : (data['nativeTeacherUid']?.toString() ?? '');
@@ -607,6 +624,11 @@ class AuthService {
           'assignedTeacherName': name,
           'rosterTeacherId': teacherId,
           'isSubstitute': false,
+          'adminTeacherOverride': false,
+          'teacherChangeRequestId': FieldValue.delete(),
+          'teacherChangeProposedTime': FieldValue.delete(),
+          'teacherChangeReason': FieldValue.delete(),
+          'updatedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
         try {
           await _moveOccupiedSlot(
@@ -620,11 +642,526 @@ class AuthService {
           // 회원·수강 배정은 이미 저장됐다. 점유 칸 이동 실패로 전체를 되돌리지 않는다.
           print('배정 후 점유 칸 이동 오류: $e');
         }
+        await _retargetLessonRecords(
+          bookingId: doc.id,
+          sessionId: data['sessionId']?.toString() ?? '',
+          teacherId: teacherId,
+          teacherName: name,
+        );
+      }
+      if (moveConfirmed) {
+        final sessions = await _firestore
+            .collection('online_sessions')
+            .where('userId', isEqualTo: memberId)
+            .get();
+        for (final doc in sessions.docs) {
+          final data = doc.data();
+          if (data['cancelled'] == true) continue;
+          final status = data['status']?.toString() ?? '';
+          if (status == 'cancelled') continue;
+          if (_sessionStaysWithPreviousTeacher(doc.id, data, conducted, teacherId)) {
+            continue;
+          }
+          await doc.reference.set({
+            'teacherId': teacherId,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        }
       }
       return null;
     } catch (e) {
       print('회원-강사 배정 오류: $e');
       return '회원 배정에 실패했습니다.';
+    }
+  }
+
+  static bool _sessionAlreadyConducted(Map<String, dynamic> session) {
+    if (session['endedAt'] != null) return true;
+    if (session['startedAt'] != null) return true;
+    return session['isLive'] == true;
+  }
+
+  static DateTime? _bookingStartOf(Map<String, dynamic> data) {
+    final dateRaw = data['date'];
+    final time = data['time']?.toString() ?? '';
+    if (dateRaw is! Timestamp || time.isEmpty) return null;
+    final local = dateRaw.toDate();
+    final parts = time.trim().split(':');
+    final hour = int.tryParse(parts.isNotEmpty ? parts[0] : '');
+    if (hour == null) return null;
+    final minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
+    return DateTime(local.year, local.month, local.day, hour, minute);
+  }
+
+  /// 이미 진행된 회차. 강사를 바꿔도 원래 강사에게 남긴다.
+  static Future<Set<String>> conductedBookingIds(String userId) =>
+      _conductedBookingIds(userId);
+
+  static Future<Set<String>> _conductedBookingIds(String userId) async {
+    final conducted = <String>{};
+    if (userId.isEmpty) return conducted;
+    final bookings = await _firestore
+        .collection('week_bookings')
+        .where('userId', isEqualTo: userId)
+        .get();
+    final sessions = await _firestore
+        .collection('online_sessions')
+        .where('userId', isEqualTo: userId)
+        .get();
+    final sessionById = <String, Map<String, dynamic>>{};
+    final sessionByBooking = <String, Map<String, dynamic>>{};
+    for (final doc in sessions.docs) {
+      final data = doc.data();
+      sessionById[doc.id] = data;
+      final bookingId = data['bookingId']?.toString() ?? '';
+      if (bookingId.isNotEmpty) sessionByBooking[bookingId] = data;
+    }
+    final rated = <String>{};
+    try {
+      final ratings = await _firestore
+          .collection('lesson_ratings')
+          .where('userId', isEqualTo: userId)
+          .get();
+      for (final doc in ratings.docs) {
+        rated.add(doc.id);
+        final bookingId = doc.data()['bookingId']?.toString() ?? '';
+        if (bookingId.isNotEmpty) rated.add(bookingId);
+      }
+    } catch (e) {
+      print('진행 회차 별점 조회 오류: $e');
+    }
+    final feedbacks = <String>{};
+    try {
+      final notes = await _firestore
+          .collection('lesson_feedbacks')
+          .where('userId', isEqualTo: userId)
+          .get();
+      for (final doc in notes.docs) {
+        final content = doc.data()['content']?.toString().trim() ?? '';
+        if (content.isEmpty) continue;
+        feedbacks.add(doc.id);
+        final bookingId = doc.data()['bookingId']?.toString() ?? '';
+        if (bookingId.isNotEmpty) feedbacks.add(bookingId);
+      }
+    } catch (e) {
+      print('진행 회차 피드백 조회 오류: $e');
+    }
+    final completedByCourse = <String, int>{};
+    try {
+      final enrollments = await _firestore
+          .collection('enrollments')
+          .where('userId', isEqualTo: userId)
+          .get();
+      for (final doc in enrollments.docs) {
+        final data = doc.data();
+        if (data['isActive'] == false) continue;
+        final courseId = data['courseId']?.toString() ?? '';
+        final raw = data['completedSessions'];
+        final completed = raw is num ? raw.toInt() : int.tryParse('$raw') ?? 0;
+        final previous = completedByCourse[courseId] ?? 0;
+        if (completed > previous) completedByCourse[courseId] = completed;
+      }
+    } catch (e) {
+      print('진행 회차 수강 조회 오류: $e');
+    }
+
+    final now = DateTime.now();
+    for (final doc in bookings.docs) {
+      final data = doc.data();
+      final status = data['status']?.toString() ?? '';
+      if (status == 'cancelled' ||
+          status == 'rejected' ||
+          status == 'applied') {
+        continue;
+      }
+      final sessionId = data['sessionId']?.toString() ?? '';
+      final session = sessionByBooking[doc.id] ??
+          (sessionId.isNotEmpty ? sessionById[sessionId] : null) ??
+          sessionById['booking_${doc.id}'];
+      if (session != null && _sessionAlreadyConducted(session)) {
+        conducted.add(doc.id);
+        continue;
+      }
+      if (rated.contains(doc.id) || feedbacks.contains(doc.id)) {
+        conducted.add(doc.id);
+        continue;
+      }
+      if (status != 'confirmed') continue;
+      final start = _bookingStartOf(data);
+      if (start != null && !now.isBefore(start)) {
+        conducted.add(doc.id);
+        continue;
+      }
+      final courseId = data['courseId']?.toString() ?? '';
+      final rawWeek = data['weekNumber'];
+      final week = rawWeek is num ? rawWeek.toInt() : int.tryParse('$rawWeek') ?? 0;
+      final completed = completedByCourse[courseId] ?? 0;
+      if (week > 0 && completed > 0 && week <= completed) {
+        conducted.add(doc.id);
+      }
+    }
+    return conducted;
+  }
+
+  static String _bookingTeacherUid(Map<String, dynamic> data) {
+    final teacherId = data['teacherId']?.toString().trim() ?? '';
+    if (teacherId.isNotEmpty) return teacherId;
+    final native = data['nativeTeacherUid']?.toString().trim() ?? '';
+    if (native.isNotEmpty) return native;
+    return data['assignedTeacherUid']?.toString().trim() ?? '';
+  }
+
+  static bool _keepConductedLesson({
+    required String bookingId,
+    required Map<String, dynamic> data,
+    required Set<String> conducted,
+    required String nextTeacherId,
+  }) {
+    if (!conducted.contains(bookingId)) return false;
+    final current = _bookingTeacherUid(data);
+    return current.isNotEmpty && current != nextTeacherId;
+  }
+
+  static bool _sessionStaysWithPreviousTeacher(
+    String sessionId,
+    Map<String, dynamic> session,
+    Set<String> conducted,
+    String nextTeacherId,
+  ) {
+    final current = session['teacherId']?.toString().trim() ?? '';
+    if (current.isEmpty || current == nextTeacherId) return false;
+    if (_sessionAlreadyConducted(session)) return true;
+    final bookingId = session['bookingId']?.toString() ?? '';
+    if (bookingId.isNotEmpty && conducted.contains(bookingId)) return true;
+    if (sessionId.startsWith('booking_') &&
+        conducted.contains(sessionId.substring('booking_'.length))) {
+      return true;
+    }
+    final scheduled = session['scheduledAt'];
+    if (scheduled is Timestamp && !DateTime.now().isBefore(scheduled.toDate())) {
+      return true;
+    }
+    return false;
+  }
+
+  static Future<void> _retargetLessonRecords({
+    required String bookingId,
+    required String sessionId,
+    required String teacherId,
+    required String teacherName,
+  }) async {
+    final sessionIds = <String>{
+      if (sessionId.isNotEmpty) sessionId,
+    };
+    try {
+      final sessions = await _firestore
+          .collection('online_sessions')
+          .where('bookingId', isEqualTo: bookingId)
+          .get();
+      for (final doc in sessions.docs) {
+        sessionIds.add(doc.id);
+      }
+    } catch (e) {
+      print('회차 조회 오류: $e');
+    }
+    for (final id in sessionIds) {
+      try {
+        final ref = _firestore.collection('online_sessions').doc(id);
+        final snap = await ref.get();
+        if (!snap.exists) continue;
+        await ref.set({
+          'teacherId': teacherId,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } catch (e) {
+        print('회차 강사 교체 오류: $e');
+      }
+    }
+    for (final name in const ['lesson_ratings', 'lesson_feedbacks']) {
+      try {
+        final ref = _firestore.collection(name).doc(bookingId);
+        final snap = await ref.get();
+        if (!snap.exists) continue;
+        await ref.set({
+          'teacherId': teacherId,
+          'teacherName': teacherName,
+          'rosterTeacherId': teacherId,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      } catch (e) {
+        print('수업 기록 강사 교체 오류($name): $e');
+      }
+    }
+  }
+
+  static Future<({String profileId, String name})> _teacherIdentity(
+      String teacherId) async {
+    final admin = await _firestore.collection('admins').doc(teacherId).get();
+    final data = admin.data() ?? {};
+    final name = data['name']?.toString() ?? '';
+    var existing = data['nativeProfileId']?.toString() ?? '';
+    if (existing.startsWith('native_temp_')) existing = '';
+    final profileId = OnlineNativeTeacher.profileIdFor(
+      uid: teacherId,
+      isOwner: docIsOwner(data),
+      existing: existing,
+    );
+    await _upsertNativeProfile(
+      teacherUid: teacherId,
+      profileId: profileId,
+      name: name,
+      email: data['email']?.toString() ?? '',
+      nationality: data['nationality']?.toString() ?? '',
+      intro: data['intro']?.toString() ?? '',
+      photoUrl: data['photoUrl']?.toString() ?? '',
+      nickname: data['nickname']?.toString() ?? '',
+      isActive: data['isActive'] != false,
+    );
+    OnlineNativeTeacher.cacheAll([
+      OnlineNativeTeacher.fromAccountDoc(profileId, {
+        'teacherUid': teacherId,
+        'name': name,
+        'nationality': data['nationality']?.toString() ?? '',
+        'intro': data['intro']?.toString() ?? '',
+        'photoUrl': data['photoUrl']?.toString() ?? '',
+      }),
+    ]);
+    return (profileId: profileId, name: name);
+  }
+
+  /// 메인 관리자가 한 수강 배정의 강사를 바꾼다.
+  /// [bookingIds]가 비어 있으면 그 프로그램의 모든 회차를 옮긴다.
+  /// 지난 수업, 확정 수업도 막지 않는다.
+  static Future<AdminTeacherReplaceResult> replaceEnrollmentTeacher({
+    required String enrollmentId,
+    required String teacherId,
+    Set<String> bookingIds = const {},
+  }) async {
+    if (!await isAdmin()) {
+      return const AdminTeacherReplaceResult(
+        error: '메인 관리자만 강사를 교체할 수 있습니다.',
+      );
+    }
+    if (enrollmentId.isEmpty || teacherId.isEmpty) {
+      return const AdminTeacherReplaceResult(
+        error: '교체할 강사를 선택해 주세요.',
+      );
+    }
+    try {
+      final enrollmentRef = _firestore.collection('enrollments').doc(enrollmentId);
+      final enrollment = await enrollmentRef.get();
+      if (!enrollment.exists) {
+        return const AdminTeacherReplaceResult(
+          error: '수강 배정 정보를 찾을 수 없습니다.',
+        );
+      }
+      final enrollmentData = enrollment.data() ?? {};
+      final userId = enrollmentData['userId']?.toString() ?? '';
+      final courseId = enrollmentData['courseId']?.toString() ?? '';
+      final identity = await _teacherIdentity(teacherId);
+      final teacherFields = <String, dynamic>{
+        'teacherId': teacherId,
+        'nativeTeacherId': identity.profileId,
+        'nativeTeacherName': identity.name,
+        'nativeTeacherUid': teacherId,
+        'assignedTeacherUid': teacherId,
+        'assignedTeacherName': identity.name,
+        'rosterTeacherId': teacherId,
+        'isSubstitute': false,
+        'adminTeacherOverride': true,
+        'updatedAt': FieldValue.serverTimestamp(),
+      };
+
+      final allLessons = bookingIds.isEmpty;
+      if (allLessons) {
+        await enrollmentRef.set({
+          'teacherId': teacherId,
+          'nativeTeacherId': identity.profileId,
+          'nativeTeacherName': identity.name,
+          'nativeTeacherUid': teacherId,
+          'adminTeacherOverride': true,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+
+      final bookings = await _firestore
+          .collection('week_bookings')
+          .where('userId', isEqualTo: userId)
+          .get();
+      final conducted = await _conductedBookingIds(userId);
+      var moved = 0;
+      var conflicts = 0;
+      var kept = 0;
+      for (final doc in bookings.docs) {
+        final data = doc.data();
+        if ((data['courseId']?.toString() ?? '') != courseId) continue;
+        final linkedEnrollment = data['enrollmentId']?.toString() ?? '';
+        if (linkedEnrollment.isNotEmpty && linkedEnrollment != enrollmentId) {
+          continue;
+        }
+        final status = data['status']?.toString() ?? '';
+        if (status == 'cancelled' ||
+            status == 'rejected' ||
+            status == 'applied') {
+          continue;
+        }
+        if (!allLessons && !bookingIds.contains(doc.id)) continue;
+        if (_keepConductedLesson(
+          bookingId: doc.id,
+          data: data,
+          conducted: conducted,
+          nextTeacherId: teacherId,
+        )) {
+          await doc.reference.set({
+            'adminTeacherOverride': true,
+          }, SetOptions(merge: true));
+          kept++;
+          continue;
+        }
+        final oldUid = (data['teacherId']?.toString().trim().isNotEmpty == true)
+            ? data['teacherId'].toString()
+            : (data['nativeTeacherUid']?.toString() ?? '');
+        await doc.reference.set({
+          ...teacherFields,
+          'teacherChangeRequestId': FieldValue.delete(),
+          'teacherChangeProposedTime': FieldValue.delete(),
+          'teacherChangeReason': FieldValue.delete(),
+        }, SetOptions(merge: true));
+        moved++;
+        final conflict = await _moveOccupiedSlot(
+          data: data,
+          fromUid: oldUid,
+          toUid: teacherId,
+          bookingId: doc.id,
+          userId: userId,
+        );
+        if (conflict) conflicts++;
+        await _retargetLessonRecords(
+          bookingId: doc.id,
+          sessionId: data['sessionId']?.toString() ?? '',
+          teacherId: teacherId,
+          teacherName: identity.name,
+        );
+      }
+
+      if (allLessons) {
+        final sessions = await _firestore
+            .collection('online_sessions')
+            .where('userId', isEqualTo: userId)
+            .get();
+        for (final doc in sessions.docs) {
+          final data = doc.data();
+          if ((data['courseId']?.toString() ?? '') != courseId) continue;
+          if (data['cancelled'] == true) continue;
+          if (_sessionStaysWithPreviousTeacher(
+              doc.id, data, conducted, teacherId)) {
+            continue;
+          }
+          await doc.reference.set({
+            'teacherId': teacherId,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+        }
+      }
+      return AdminTeacherReplaceResult(
+        moved: moved,
+        conflicts: conflicts,
+        kept: kept,
+      );
+    } catch (e) {
+      print('강사 교체 오류: $e');
+      return const AdminTeacherReplaceResult(
+        error: '강사를 교체하지 못했습니다.',
+      );
+    }
+  }
+
+  /// 메인 관리자가 수업 한 회차의 강사를 바꾼다.
+  static Future<AdminTeacherReplaceResult> replaceBookingTeacher({
+    required String bookingId,
+    required String teacherId,
+  }) async {
+    if (!await isAdmin()) {
+      return const AdminTeacherReplaceResult(
+        error: '메인 관리자만 강사를 교체할 수 있습니다.',
+      );
+    }
+    if (bookingId.isEmpty || teacherId.isEmpty) {
+      return const AdminTeacherReplaceResult(
+        error: '교체할 강사를 선택해 주세요.',
+      );
+    }
+    try {
+      final ref = _firestore.collection('week_bookings').doc(bookingId);
+      final snap = await ref.get();
+      if (!snap.exists) {
+        return const AdminTeacherReplaceResult(
+          error: '수업을 찾을 수 없습니다.',
+        );
+      }
+      final data = snap.data() ?? {};
+      final status = data['status']?.toString() ?? '';
+      if (status == 'cancelled' ||
+          status == 'rejected' ||
+          status == 'applied') {
+        return const AdminTeacherReplaceResult(
+          error: '취소된 수업의 강사는 교체할 수 없습니다.',
+        );
+      }
+      final conducted =
+          await _conductedBookingIds(data['userId']?.toString() ?? '');
+      if (_keepConductedLesson(
+        bookingId: bookingId,
+        data: data,
+        conducted: conducted,
+        nextTeacherId: teacherId,
+      )) {
+        return const AdminTeacherReplaceResult(
+          error: '이미 진행된 회차는 진행한 강사에게 남습니다.',
+          kept: 1,
+        );
+      }
+      final identity = await _teacherIdentity(teacherId);
+      final oldUid = (data['teacherId']?.toString().trim().isNotEmpty == true)
+          ? data['teacherId'].toString()
+          : (data['nativeTeacherUid']?.toString() ?? '');
+      await ref.set({
+        'teacherId': teacherId,
+        'nativeTeacherId': identity.profileId,
+        'nativeTeacherName': identity.name,
+        'nativeTeacherUid': teacherId,
+        'assignedTeacherUid': teacherId,
+        'assignedTeacherName': identity.name,
+        'rosterTeacherId': teacherId,
+        'isSubstitute': false,
+        'adminTeacherOverride': true,
+        'teacherChangeRequestId': FieldValue.delete(),
+        'teacherChangeProposedTime': FieldValue.delete(),
+        'teacherChangeReason': FieldValue.delete(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      final conflict = await _moveOccupiedSlot(
+        data: data,
+        fromUid: oldUid,
+        toUid: teacherId,
+        bookingId: bookingId,
+        userId: data['userId']?.toString() ?? '',
+      );
+      await _retargetLessonRecords(
+        bookingId: bookingId,
+        sessionId: data['sessionId']?.toString() ?? '',
+        teacherId: teacherId,
+        teacherName: identity.name,
+      );
+      return AdminTeacherReplaceResult(
+        moved: 1,
+        conflicts: conflict ? 1 : 0,
+      );
+    } catch (e) {
+      print('회차 강사 교체 오류: $e');
+      return const AdminTeacherReplaceResult(
+        error: '강사를 교체하지 못했습니다.',
+      );
     }
   }
 
@@ -664,6 +1201,7 @@ class AuthService {
         teacherUid: uid,
         profileId: profileId,
         teacherName: name,
+        respectAdminOverride: false,
       );
       return null;
     } catch (e) {
@@ -701,6 +1239,7 @@ class AuthService {
       for (final doc in enrollments.docs) {
         final plan = doc.data()['plan']?.toString() ?? '';
         if (plan == 'lecture') continue;
+        if (doc.data()['adminTeacherOverride'] == true) continue;
         final current =
             (doc.data()['nativeTeacherUid'] ?? doc.data()['teacherId'] ?? '')
                 .toString()
@@ -729,6 +1268,7 @@ class AuthService {
     required String profileId,
     required String teacherName,
     String? userId,
+    bool respectAdminOverride = true,
   }) async {
     final uid = (userId ?? currentUser?.uid ?? '').trim();
     final toUid = teacherUid.trim();
@@ -750,9 +1290,27 @@ class AuthService {
       return;
     }
 
+    Set<String> conducted = const {};
+    try {
+      conducted = await _conductedBookingIds(uid);
+    } catch (e) {
+      print('진행 회차 확인 오류: $e');
+    }
+
     for (final doc in snap.docs) {
       final data = doc.data();
       if (data['isSubstitute'] == true) continue;
+      if (respectAdminOverride && data['adminTeacherOverride'] == true) {
+        continue;
+      }
+      if (_keepConductedLesson(
+        bookingId: doc.id,
+        data: data,
+        conducted: conducted,
+        nextTeacherId: toUid,
+      )) {
+        continue;
+      }
       final fromUid = (data['teacherId'] ?? data['nativeTeacherUid'] ?? '')
           .toString()
           .trim();
@@ -1298,7 +1856,9 @@ class AuthService {
     }
   }
 
-  static Future<void> _moveOccupiedSlot({
+  /// 반환값이 true이면 새 강사의 같은 시간에 다른 수업이 이미 있다.
+  /// 그 경우에도 이 수업의 강사는 바뀌고, 다른 수업의 점유 칸은 그대로 둔다.
+  static Future<bool> _moveOccupiedSlot({
     required Map<String, dynamic> data,
     required String fromUid,
     required String toUid,
@@ -1307,7 +1867,7 @@ class AuthService {
   }) async {
     final time = data['time']?.toString() ?? '';
     final dateRaw = data['date'];
-    if (time.isEmpty || dateRaw is! Timestamp) return;
+    if (time.isEmpty || dateRaw is! Timestamp) return false;
     final local = dateRaw.toDate();
     final day = DateTime(local.year, local.month, local.day);
     final y = day.year.toString().padLeft(4, '0');
@@ -1319,16 +1879,30 @@ class AuthService {
 
     if (fromUid.isNotEmpty && fromUid != toUid) {
       try {
-        await _firestore
-            .collection('teacher_occupied_slots')
-            .doc(docId(fromUid))
-            .delete();
+        final previousRef =
+            _firestore.collection('teacher_occupied_slots').doc(docId(fromUid));
+        final previous = await previousRef.get();
+        final previousBooking =
+            previous.data()?['bookingId']?.toString() ?? '';
+        if (previous.exists &&
+            (previousBooking.isEmpty || previousBooking == bookingId)) {
+          await previousRef.delete();
+        }
       } catch (e) {
         print('이전 시간 점유 해제 오류: $e');
       }
     }
-    if (toUid.isEmpty || fromUid == toUid) return;
-    await _firestore.collection('teacher_occupied_slots').doc(docId(toUid)).set({
+    if (toUid.isEmpty || fromUid == toUid) return false;
+    final targetRef =
+        _firestore.collection('teacher_occupied_slots').doc(docId(toUid));
+    final target = await targetRef.get();
+    final targetBooking = target.data()?['bookingId']?.toString() ?? '';
+    if (target.exists &&
+        targetBooking.isNotEmpty &&
+        targetBooking != bookingId) {
+      return true;
+    }
+    await targetRef.set({
       'teacherId': toUid,
       'dateKey': dateKey,
       'time': time,
@@ -1337,6 +1911,7 @@ class AuthService {
       if (userId.isNotEmpty) 'userId': userId,
       'createdAt': FieldValue.serverTimestamp(),
     });
+    return false;
   }
 
   static String _uploadErrorMessage(Object e) {
@@ -2559,4 +3134,18 @@ class TeacherSettlement {
       payDue: asDate(data['payDue']),
     );
   }
+}
+
+class AdminTeacherReplaceResult {
+  final String? error;
+  final int moved;
+  final int conflicts;
+  final int kept;
+
+  const AdminTeacherReplaceResult({
+    this.error,
+    this.moved = 0,
+    this.conflicts = 0,
+    this.kept = 0,
+  });
 }

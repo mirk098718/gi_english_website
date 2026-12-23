@@ -368,7 +368,7 @@ exports.confirmTossPayment = functions
 
     let enrollmentRef = null;
     for (const doc of existing.docs) {
-      if (doc.data().courseId === courseId) {
+      if (doc.data().courseId === courseId && doc.data().isActive !== false) {
         enrollmentRef = doc.ref;
         break;
       }
@@ -1787,7 +1787,8 @@ async function creditEnrollmentFromRating(rating, ratingId) {
     .get();
   let enrollmentRef = null;
   for (const doc of enrollSnap.docs) {
-    if (String((doc.data() || {}).courseId || "") === courseId) {
+    if (String((doc.data() || {}).courseId || "") === courseId &&
+        (doc.data() || {}).isActive !== false) {
       enrollmentRef = doc.ref;
       break;
     }

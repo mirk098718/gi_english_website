@@ -1584,7 +1584,7 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
               ),
             ),
           )
-        else if (widget.course.fixedSpeakingPrice)
+        else if (!_lectureOnly)
           ..._fixedSpeakingWeekSections()
         else
           Column(
@@ -1658,9 +1658,17 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
       return a.weekNumber.compareTo(b.weekNumber);
     });
     finished.sort((a, b) => b.weekNumber.compareTo(a.weekNumber));
+    final unmatched = _unmatchedSessions();
+    final finishedUnmatched = unmatched
+        .where((session) => session.isFinished || session.isStale)
+        .toList();
+    final openUnmatched = unmatched
+        .where((session) => !session.isFinished && !session.isStale)
+        .toList();
     final focus = open.isEmpty ? null : open.first;
     final later =
         open.length <= 1 ? const <OnlineWeek>[] : open.sublist(1);
+    final completedCount = finished.length + finishedUnmatched.length;
 
     return [
       if (focus != null) ...[
@@ -1681,37 +1689,43 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
         ),
         weekTile(focus, featured: true),
       ],
-      if (later.isNotEmpty)
+      if (later.isNotEmpty || (focus != null && openUnmatched.isNotEmpty))
         Theme(
           data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(
             initiallyExpanded: false,
             tilePadding: EdgeInsets.zero,
             title: Text(
-              tf(context, '이후 수업 {p0}', {'p0': later.length}),
+              tf(context, '이후 수업 {p0}', {
+                'p0': later.length + (focus != null ? openUnmatched.length : 0),
+              }),
               style: TextStyle(
                   fontFamily: "NotoSansKR", fontWeight: FontWeight.w700),
             ),
-            children: later.map((week) => weekTile(week)).toList(),
+            children: [
+              ...later.map((week) => weekTile(week)),
+              if (focus != null) ...openUnmatched.map(sessionTile),
+            ],
           ),
         ),
-      if (finished.isNotEmpty)
+      if (focus == null) ...openUnmatched.map(sessionTile),
+      if (completedCount > 0)
         Theme(
           data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
           child: ExpansionTile(
             initiallyExpanded: false,
             tilePadding: EdgeInsets.zero,
             title: Text(
-              tf(context, '수강완료 {p0}', {'p0': finished.length}),
+              tf(context, '수강완료 {p0}', {'p0': completedCount}),
               style: TextStyle(
                   fontFamily: "NotoSansKR", fontWeight: FontWeight.w700),
             ),
-            children: finished
-                .map((week) => weekTile(week, archive: true))
-                .toList(),
+            children: [
+              ...finished.map((week) => weekTile(week, archive: true)),
+              ...finishedUnmatched.map(sessionTile),
+            ],
           ),
         ),
-      ..._unmatchedSessions().map(sessionTile),
     ];
   }
 
@@ -2241,7 +2255,10 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
       if (session.cancelled) return false;
       if (session.bookingId.isNotEmpty) {
         for (final booking in _bookings) {
-          if (booking.id == session.bookingId && booking.isCancelled) {
+          if (booking.id == session.bookingId &&
+              (booking.isCancelled ||
+                  booking.status == 'rejected' ||
+                  booking.isAppliedChangeRequest)) {
             return false;
           }
         }

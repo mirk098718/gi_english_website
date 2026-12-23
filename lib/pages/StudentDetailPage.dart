@@ -9,6 +9,7 @@ import 'package:gi_english_website/util/PaymentService.dart';
 import 'package:gi_english_website/util/PhoneUtil.dart';
 import 'package:gi_english_website/widget/AdminContentWidth.dart';
 import 'package:gi_english_website/widget/AdminFixedScheduleDialog.dart';
+import 'package:gi_english_website/widget/AdminTeacherReplaceDialog.dart';
 import 'package:gi_english_website/widget/NotificationBellButton.dart';
 import 'package:gi_english_website/widget/PackageHistorySection.dart';
 import 'package:gi_english_website/widget/SiteLogoButton.dart';
@@ -66,12 +67,16 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
     final isOwner = await AuthService.isAdmin();
     final staffUid = await AuthService.currentStaffUid();
     await EnrollmentService.publishFixedSessionPlans(isOwner ? '' : staffUid);
-    final enrollments = uid.isEmpty
+    var enrollments = uid.isEmpty
         ? <EnrollmentRecord>[]
         : await EnrollmentService.listEnrollments(
             memberIds: [uid],
             teacherUid: isOwner ? null : staffUid,
           );
+    if (isOwner) {
+      await EnrollmentService.purgeInactiveEnrollments(enrollments);
+    }
+    enrollments = enrollments.where((item) => item.isActive).toList();
     final learning = await EnrollmentService.learningByEnrollment(enrollments);
     final bookings = uid.isEmpty
         ? <WeekBooking>[]
@@ -167,9 +172,6 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
                               fontFamily: "NotoSansKR", color: Palette.grey500))
                     else ...[
                       ...EnrollmentService.activePackages(_enrollments)
-                          .map(_enrollmentCard),
-                      ..._enrollments
-                          .where((item) => !item.isActive)
                           .map(_enrollmentCard),
                       PackageHistoryFolder(
                         records:
@@ -537,16 +539,22 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
                               : "수업 시간 바꾸기"),
                       style: TextStyle(fontFamily: "NotoSansKR", fontSize: 12)),
                 ),
-              TextButton(
-                onPressed: () => _cancelEnrollment(record),
-                child: Text(record.isActive ? tr(context, "배정 취소") : tr(context, "배정 복구"),
-                    style: TextStyle(
-                        fontFamily: "NotoSansKR",
-                        fontSize: 12,
-                        color: record.isActive
-                            ? Palette.danger
-                            : Palette.secondaryDark)),
-              ),
+              if (_isOwner)
+                OutlinedButton.icon(
+                  onPressed: () => _replaceEnrollmentTeacher(record),
+                  icon: const Icon(Icons.swap_horiz, size: 16),
+                  label: Text(tr(context, "강사 교체"),
+                      style: TextStyle(fontFamily: "NotoSansKR", fontSize: 12)),
+                ),
+              if (_isOwner)
+                TextButton(
+                  onPressed: () => _cancelEnrollment(record),
+                  child: Text(tr(context, "배정 취소"),
+                      style: TextStyle(
+                          fontFamily: "NotoSansKR",
+                          fontSize: 12,
+                          color: Palette.danger)),
+                ),
             ],
           ),
         ],
@@ -601,13 +609,11 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
   }
 
   Widget _upcomingRescheduleList(EnrollmentRecord record) {
-    final today = EnrollmentService.dateOnly(DateTime.now());
     final upcoming = _bookings
         .where((item) =>
             item.userId == record.userId &&
             item.courseId == record.courseId &&
-            (item.isPending || item.isConfirmed) &&
-            !EnrollmentService.dateOnly(item.date).isBefore(today))
+            (item.isPending || item.isConfirmed))
         .toList()
       ..sort((a, b) {
         final byDate = a.date.compareTo(b.date);
@@ -615,12 +621,12 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
         return a.time.compareTo(b.time);
       });
     if (upcoming.isEmpty) return const SizedBox.shrink();
-    final shown = upcoming.take(6).toList();
+    final shown = upcoming;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          tr(context, '다가오는 수업'),
+          tr(context, '수업 목록'),
           style: TextStyle(
             fontFamily: 'NotoSansKR',
             fontSize: 12,
@@ -632,15 +638,26 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
         ...shown.map((booking) {
           return Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: Row(
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(
+                Text(
+                  '${EnrollmentService.formatBookingDate(booking.date)} · ${EnrollmentService.formatBookingTime(booking.time)}'
+                  '${booking.nativeTeacherName.trim().isEmpty ? '' : ' · ${booking.nativeTeacherName.trim()}'}',
+                  style: TextStyle(
+                    fontFamily: 'NotoSansKR',
+                    fontSize: 12,
+                    color: Palette.grey700,
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => _replaceBookingTeacher(record, booking),
                   child: Text(
-                    '${EnrollmentService.formatBookingDate(booking.date)} · ${EnrollmentService.formatBookingTime(booking.time)}',
+                    tr(context, '강사 교체'),
                     style: TextStyle(
                       fontFamily: 'NotoSansKR',
                       fontSize: 12,
-                      color: Palette.grey700,
+                      color: Palette.secondaryDark,
                     ),
                   ),
                 ),
@@ -830,9 +847,7 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
     final teachers = await AuthService.listTeachers();
     if (!mounted) return;
     final activeTeachers = teachers
-        .where((t) =>
-            t['isActive'] != false &&
-            (t['uid']?.toString() ?? '').isNotEmpty)
+        .where((t) => (t['uid']?.toString() ?? '').isNotEmpty)
         .toList();
     String selectedTeacherId = _member['teacherId']?.toString() ?? '';
     final activeIds = {
@@ -842,7 +857,7 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
       selectedTeacherId = '';
     }
     final currentTeacherId = selectedTeacherId;
-    var moveConfirmed = false;
+    const moveConfirmed = true;
     final saved = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -893,19 +908,10 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
                 ),
                 if (selectedTeacherId != currentTeacherId) ...[
                   const SizedBox(height: 8),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: moveConfirmed,
-                    onChanged: (value) => setDialogState(
-                        () => moveConfirmed = value ?? false),
-                    title: Text(tr(context, '이미 확정된 수업도 함께 옮기기'),
-                        style: TextStyle(
-                            fontFamily: 'NotoSansKR', fontSize: 14)),
-                    subtitle: Text(
-                      tr(context, '끄면 회원, 수강, 대기 중인 예약만 옮깁니다. 확정된 수업은 지금 강사 일정에 남습니다.'),
-                      style: TextStyle(
-                          fontFamily: 'NotoSansKR', fontSize: 12),
-                    ),
+                  Text(
+                    tr(context, '이 수강생의 아직 진행하지 않은 수업이 선택한 강사에게 옮겨집니다. 이미 진행된 회차는 이전 강사에게 남습니다.'),
+                    style: TextStyle(
+                        fontFamily: 'NotoSansKR', fontSize: 12),
                   ),
                 ],
               ],
@@ -1251,32 +1257,67 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
     }
   }
 
+  Future<void> _replaceEnrollmentTeacher(EnrollmentRecord record) async {
+    if (!_isOwner) return;
+    final saved = await AdminTeacherReplaceDialog.show(
+      context,
+      enrollmentId: record.id,
+      userId: record.userId,
+      courseId: record.courseId,
+      currentTeacherId: record.nativeTeacherUid,
+      title: record.course?.title ?? record.courseId,
+    );
+    if (!saved || !mounted) return;
+    await _load();
+  }
+
+  Future<void> _replaceBookingTeacher(
+    EnrollmentRecord record,
+    WeekBooking booking,
+  ) async {
+    if (!_isOwner) return;
+    final saved = await AdminTeacherReplaceDialog.show(
+      context,
+      enrollmentId: record.id,
+      userId: record.userId,
+      courseId: record.courseId,
+      currentTeacherId: booking.teacherId.isNotEmpty
+          ? booking.teacherId
+          : booking.nativeTeacherUid,
+      bookingId: booking.id,
+      title: '${EnrollmentService.formatBookingDate(booking.date)} ${EnrollmentService.formatBookingTime(booking.time)}',
+    );
+    if (!saved || !mounted) return;
+    await _load();
+  }
+
   Future<void> _cancelEnrollment(EnrollmentRecord record) async {
-    if (record.isActive) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(tr(context, "배정 취소")),
-          content: Text(tr(context, "이 수업을 회원의 내 강의실에서 숨길까요? 진행 횟수 기록은 보존됩니다.")),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: Text(tr(context, "아니요"))),
-            TextButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: Text(tr(context, "배정 취소"), style: TextStyle(color: Palette.danger))),
-          ],
-        ),
-      );
-      if (confirmed != true) return;
+    if (!_isOwner) {
+      _toast(tr(context, '메인 관리자만 배정을 취소할 수 있습니다.'), error: true);
+      return;
     }
-    final error = await EnrollmentService.setEnrollmentActive(
-        record.id, !record.isActive);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(tr(context, "배정 취소")),
+        content: Text(tr(context, "이 배정을 취소하면 수강 기록과 수업 일정이 모두 삭제됩니다. 같은 프로그램을 다시 배정할 수 있습니다. 결제 내역은 남습니다.")),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(tr(context, "아니요"))),
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(tr(context, "배정 취소"), style: TextStyle(color: Palette.danger))),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    final error = await EnrollmentService.removeEnrollment(record.id);
     if (error != null) {
       _toast(error, error: true);
       return;
     }
-    _toast(record.isActive ? tr(context, '배정이 취소되었습니다.'): tr(context, '배정이 복구되었습니다.'));
+    _toast(tr(context, '배정을 삭제했습니다. 같은 프로그램을 다시 배정할 수 있습니다.'));
     await _load();
   }
 
