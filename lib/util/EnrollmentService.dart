@@ -5754,7 +5754,12 @@ class WeekBooking {
     if (isPending) return AppLanguage.instance.translate('대기');
     final name = memberName.trim();
     if (name.isEmpty) return AppLanguage.instance.translate('확정');
-    return name.length > 6 ? name.substring(0, 6) : name;
+    return scheduleStudentName(name);
+  }
+
+  static String scheduleStudentName(String name) {
+    final chars = name.runes.toList();
+    return chars.length > 8 ? String.fromCharCodes(chars.take(8)) : name;
   }
 
   String get statusLabel {

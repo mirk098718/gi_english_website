@@ -170,7 +170,7 @@ class AdminTeacherScheduleTab extends StatefulWidget {
 
   /// 다른 나라 시각이 붙으면 시간 라벨이 두 줄이 된다.
   static double timeRowHeight({required bool otherZone}) =>
-      otherZone ? 44 : 28;
+      otherZone ? 50 : 36;
 
   /// 칸 테두리 높이. 위아래 여백을 더하면 [timeRowHeight]와 같다.
   static double slotHeight({required bool otherZone}) =>
@@ -1359,7 +1359,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
         : booking.email.trim();
     final name = raw.isEmpty
         ? status
-        : (raw.length > 5 ? raw.substring(0, 5) : raw);
+        : WeekBooking.scheduleStudentName(raw);
     if (raw.isEmpty) return status;
     if (booking.weekNumber <= 0) return '$name\n$status';
     return tf(context, '{p0}\n{p1}회·{p2}', {'p0': name, 'p1': booking.weekNumber, 'p2': status});
@@ -1864,17 +1864,39 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
                   for (final booking in bookings.take(compact ? 2 : 3))
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        _monthBookingLabel(booking),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'NotoSansKR',
-                          fontSize: compact ? 9 : 10,
-                          fontWeight: FontWeight.w600,
-                          color: booking.isPending
-                              ? Palette.warning
-                              : Palette.primaryDark,
+                      child: Tooltip(
+                        message:
+                            '${EnrollmentService.formatBookingTime(booking.time)} ${booking.memberName.trim().isNotEmpty ? booking.memberName.trim() : _monthBookingName(booking)}',
+                        waitDuration: const Duration(milliseconds: 250),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (final line in [
+                                EnrollmentService.formatBookingTime(
+                                    booking.time),
+                                _monthBookingName(booking),
+                              ])
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    line,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      fontFamily: 'NotoSansKR',
+                                      fontSize: compact ? 9 : 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: booking.isPending
+                                          ? Palette.warning
+                                          : Palette.primaryDark,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -1896,13 +1918,11 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
     );
   }
 
-  String _monthBookingLabel(WeekBooking booking) {
-    final time = EnrollmentService.formatBookingTime(booking.time);
+  String _monthBookingName(WeekBooking booking) {
     final raw = booking.memberName.trim().isNotEmpty
         ? booking.memberName.trim()
         : (booking.isPending ? tr(context, '대기') : tr(context, '확정'));
-    final name = raw.length > 4 ? raw.substring(0, 4) : raw;
-    return '$time $name';
+    return WeekBooking.scheduleStudentName(raw);
   }
 
   Widget _weekBar({bool compact = false}) {
@@ -2896,6 +2916,14 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
                     : () => _onCellTap(date, time),
                 borderRadius: BorderRadius.circular(4),
                 child: _slotFace(
+                  studentName: booking != null &&
+                          (label == booking.calendarLabel ||
+                              label == _historyLabel(booking)) &&
+                          !(booking.isPending && label == booking.calendarLabel)
+                      ? (booking.memberName.trim().isNotEmpty
+                          ? booking.memberName.trim()
+                          : booking.email.trim())
+                      : '',
                   height: height ?? _cellHeightNow,
                   fill: fill,
                   border: border,
@@ -3155,6 +3183,7 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
     required bool underline,
     required String personalNote,
     String zoneLine = '',
+    String studentName = '',
   }) {
     final face = Container(
       width: double.infinity,
@@ -3175,7 +3204,33 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                if (label.isNotEmpty)
+                if (label.isNotEmpty && studentName.isNotEmpty)
+                  for (final line in label.split('\n'))
+                    Flexible(
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            line,
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontFamily: "NotoSansKR",
+                              fontSize: 10,
+                              height: 1.15,
+                              fontWeight:
+                                  emphasize ? FontWeight.w700 : FontWeight.w500,
+                              color: textColor,
+                              decoration:
+                                  underline ? TextDecoration.underline : null,
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                else if (label.isNotEmpty)
                   Text(
                     label,
                     textAlign: TextAlign.center,
@@ -3223,9 +3278,9 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
         ],
       ),
     );
-    if (personalNote.isEmpty) return face;
+    if (personalNote.isEmpty && studentName.isEmpty) return face;
     return Tooltip(
-      message: personalNote,
+      message: studentName.isNotEmpty ? studentName : personalNote,
       waitDuration: const Duration(milliseconds: 250),
       child: face,
     );
