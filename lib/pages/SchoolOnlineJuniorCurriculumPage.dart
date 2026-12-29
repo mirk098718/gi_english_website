@@ -111,6 +111,7 @@ class _JuniorCurriculumContentState extends State<JuniorCurriculumContent> {
 
   void _pay() {
     final course = OnlineCourse.junior(_offer, quarter: _quarter);
+    if (course.paymentPaused) return;
     startPackagePayment(context, course, juniorLevel: _juniorLevel);
   }
 
@@ -176,7 +177,12 @@ class _JuniorCurriculumContentState extends State<JuniorCurriculumContent> {
           ),
           SizedBox(height: 16),
           Text(
-            tr(context, '원어민 강사와 매주 시간을 고른 뒤 결제합니다.'),
+            tr(
+              context,
+              OnlineCourse.junior(_offer, quarter: _quarter).paymentPaused
+                  ? OnlineCourse.pausedPaymentMessage
+                  : '원어민 강사와 매주 시간을 고른 뒤 결제합니다.',
+            ),
             style: TextStyle(
               fontFamily: 'NotoSansKR',
               fontSize: 13,
@@ -188,9 +194,14 @@ class _JuniorCurriculumContentState extends State<JuniorCurriculumContent> {
           _levelSection(),
           SizedBox(height: 12),
           PackagePayButton(
-            label: tf(context, '{p0} 결제하기', {'p0': selected}),
+            label: OnlineCourse.junior(_offer, quarter: _quarter).paymentPaused
+                ? tr(context, '준비중')
+                : tf(context, '{p0} 결제하기', {'p0': selected}),
             color: _orange,
-            onPressed: _pay,
+            onPressed:
+                OnlineCourse.junior(_offer, quarter: _quarter).paymentPaused
+                    ? null
+                    : _pay,
           ),
           SizedBox(height: 20),
         ],
@@ -671,6 +682,7 @@ void startPackagePayment(
   OnlineCourse course, {
   JuniorLevel? juniorLevel,
 }) {
+  if (course.paymentPaused) return;
   if (AuthService.currentUser == null) {
     showMemberRequiredForPayment(context);
     return;
@@ -692,7 +704,7 @@ void startPackagePayment(
 class PackagePayButton extends StatelessWidget {
   final String label;
   final Color color;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   const PackagePayButton({
     Key? key,
@@ -715,7 +727,10 @@ class PackagePayButton extends StatelessWidget {
           ),
         ),
         onPressed: onPressed,
-        icon: Icon(Icons.payment, color: Palette.white),
+        icon: Icon(
+          Icons.payment,
+          color: onPressed == null ? Palette.grey600 : Palette.white,
+        ),
         label: Text(
           label,
           style: TextStyle(fontFamily: 'Jalnan', fontSize: 15),

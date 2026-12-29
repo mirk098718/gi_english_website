@@ -10,6 +10,49 @@ import 'package:gi_english_website/widget/AssignmentWorkSection.dart';
 import 'package:gi_english_website/widget/OnlineProgramSideMenu.dart';
 
 void main() {
+  test('주니어와 재원생 화상만 온라인 결제를 잠시 닫는다', () {
+    for (final course in OnlineCourse.juniorCourses) {
+      expect(course.paymentPaused, isTrue);
+    }
+    expect(OnlineCourse.enrolledFreeTalk.paymentPaused, isTrue);
+    for (final course in [...OnlineCourse.all, OnlineCourse.speaking]) {
+      expect(course.paymentPaused, isFalse);
+    }
+  });
+  test('성인 인강과 인강+화상 결제는 닫고 화상만 결제는 유지한다', () {
+    for (final course in OnlineCourse.all) {
+      expect(
+        OnlineCourse.isPaymentPaused(course.id, plan: OnlinePlan.bundle),
+        isTrue,
+      );
+      expect(
+        OnlineCourse.isPaymentPaused(course.id, plan: OnlinePlan.lecture),
+        isTrue,
+      );
+      expect(
+        OnlineCourse.isPaymentPaused(course.id, plan: OnlinePlan.speaking),
+        isFalse,
+      );
+    }
+    expect(
+      OnlineCourse.isPaymentPaused(OnlineCourse.speaking.id,
+          plan: OnlinePlan.speaking),
+      isFalse,
+    );
+    for (final course in [
+      ...OnlineCourse.juniorCourses,
+      OnlineCourse.enrolledFreeTalk,
+    ]) {
+      for (final plan in [
+        OnlinePlan.bundle,
+        OnlinePlan.lecture,
+        OnlinePlan.speaking,
+      ]) {
+        expect(OnlineCourse.isPaymentPaused(course.id, plan: plan), isTrue);
+      }
+    }
+  });
+
   test('주 2회는 8회 24만 원이고, 3개월은 69만 원이다', () {
     const offer = JuniorOffer.twiceAWeek;
     expect(offer.sessionsPerMonth, 8);
@@ -87,8 +130,16 @@ void main() {
     await tester.tap(find.text('3개월'));
     await tester.pump();
     expect(find.text('선택한 금액 990,000원'), findsOneWidget);
-    expect(find.text('990,000원 결제하기'), findsOneWidget);
-    expect(find.text('원어민 강사와 매주 시간을 고른 뒤 결제합니다.'), findsOneWidget);
+    expect(find.text('990,000원 결제하기'), findsNothing);
+    expect(find.text('준비중'), findsOneWidget);
+    final button = tester.widget<ElevatedButton>(
+      find.ancestor(
+        of: find.text('준비중'),
+        matching: find.byWidgetPredicate((w) => w is ElevatedButton),
+      ),
+    );
+    expect(button.onPressed, isNull);
+    expect(find.text(OnlineCourse.pausedPaymentMessage), findsOneWidget);
     expect(find.text('3개월 패키지는 한 번에 신청하는 고정 금액입니다.'), findsOneWidget);
     expect(find.text('3개월 동안 36회 수업입니다.'), findsOneWidget);
 
@@ -145,8 +196,14 @@ void main() {
     expect(find.text(JuniorCurriculumContent.description), findsWidgets);
     expect(find.text('2. 원어민 화상 프리토킹 (재원생 대상)'), findsOneWidget);
     expect(find.text('주 1회 · 20분 · 4회 80,000원'), findsOneWidget);
-    expect(find.text('80,000원 결제하기'), findsOneWidget);
-    expect(find.text('원어민 강사와 매주 시간을 고른 뒤 결제합니다.'), findsWidgets);
+    expect(find.text('80,000원 결제하기'), findsNothing);
+    expect(find.text('준비중'), findsNWidgets(2));
+    for (final button in tester.widgetList<PackagePayButton>(
+      find.byType(PackagePayButton),
+    )) {
+      expect(button.onPressed, isNull);
+    }
+    expect(find.text(OnlineCourse.pausedPaymentMessage), findsNWidgets(2));
     expect(
       find.text(
         '재원생만 들을 수 있는 수업입니다. 원서와 문제 없이, 원어민 선생님과 이야기만 합니다.',

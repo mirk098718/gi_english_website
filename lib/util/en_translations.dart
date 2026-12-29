@@ -1,6 +1,9 @@
 // English copy for the public site. Korean source strings are the lookup keys.
 const Map<String, String> enTranslations = {
   "화상수업 링크가 아직 준비되지 않았습니다. 강사에게 문의해 주세요.": "The video-class link is not ready yet. Please contact your teacher.",
+  "준비중": "Coming soon",
+  "현재 온라인 결제를 준비 중입니다. 수강을 원하시면 관리자에게 문의해 주세요.":
+      "Online payment is coming soon. Please contact an administrator to enroll.",
   "타": "Other",
   "과정": "Courses",
   "온라인 과정 보기": "See online courses",

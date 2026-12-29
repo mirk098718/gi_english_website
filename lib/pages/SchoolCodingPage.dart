@@ -321,7 +321,12 @@ class EnrolledFreeTalkSection extends StatelessWidget {
             ),
             SizedBox(height: 16),
             Text(
-              tr(context, '원어민 강사와 매주 시간을 고른 뒤 결제합니다.'),
+              tr(
+                context,
+                OnlineCourse.enrolledFreeTalk.paymentPaused
+                    ? OnlineCourse.pausedPaymentMessage
+                    : '원어민 강사와 매주 시간을 고른 뒤 결제합니다.',
+              ),
               style: TextStyle(
                 fontFamily: 'NotoSansKR',
                 fontSize: 13,
@@ -331,12 +336,18 @@ class EnrolledFreeTalkSection extends StatelessWidget {
             ),
             SizedBox(height: 12),
             PackagePayButton(
-              label: tf(context, '{p0} 결제하기', {
-                'p0': EnrolledFreeTalk.priceLabel(),
-              }),
+              label: OnlineCourse.enrolledFreeTalk.paymentPaused
+                  ? tr(context, '준비중')
+                  : tf(context, '{p0} 결제하기', {
+                      'p0': EnrolledFreeTalk.priceLabel(),
+                    }),
               color: const Color(0xFFEA7A1A),
-              onPressed: () =>
-                  startPackagePayment(context, OnlineCourse.enrolledFreeTalk),
+              onPressed: OnlineCourse.enrolledFreeTalk.paymentPaused
+                  ? null
+                  : () => startPackagePayment(
+                        context,
+                        OnlineCourse.enrolledFreeTalk,
+                      ),
             ),
           ],
         ),

@@ -608,7 +608,13 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
     if (error == null) await _loadData();
   }
 
+  bool get _extensionPaymentPaused => OnlineCourse.isPaymentPaused(
+        widget.course.id,
+        plan: _enrollment?.plan ?? OnlinePlan.bundle,
+      );
+
   void _openExtension() {
+    if (_extensionPaymentPaused) return;
     MenuUtil.push(
       context,
       AppRoutes.checkoutPath(
@@ -640,7 +646,7 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
   }
 
   Future<void> _startPackageUpgrade(AdultBundleUpgradeOption option) async {
-    if (_upgrading) return;
+    if (_upgrading || OnlineCourse.pauseAdultBundlePayments) return;
     if (AuthService.currentUser == null) {
       MenuUtil.go(context, AppRoutes.login);
       return;
@@ -1447,10 +1453,14 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
                 backgroundColor: Palette.secondaryDark,
                 foregroundColor: Palette.white,
               ),
-              onPressed:
-                  _upgrading ? null : () => _startPackageUpgrade(option),
+              onPressed: _upgrading || OnlineCourse.pauseAdultBundlePayments
+                  ? null
+                  : () => _startPackageUpgrade(option),
               child: Text(
-                tr(context, "차액 결제"),
+                tr(
+                  context,
+                  OnlineCourse.pauseAdultBundlePayments ? "준비중" : "차액 결제",
+                ),
                 style: TextStyle(fontFamily: "Jalnan"),
               ),
             ),
@@ -1530,8 +1540,10 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
                 backgroundColor: Palette.secondaryDark,
                 foregroundColor: Palette.white,
               ),
-              onPressed: _openExtension,
-              child: Text(tr(context, "연장 결제"),
+              onPressed: _extensionPaymentPaused ? null : _openExtension,
+              child: Text(
+                  tr(context,
+                      _extensionPaymentPaused ? "준비중" : "연장 결제"),
                   style: TextStyle(fontFamily: "Jalnan")),
             ),
           ),
@@ -2719,8 +2731,10 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
                 backgroundColor: Palette.secondaryDark,
                 foregroundColor: Palette.white,
               ),
-              onPressed: _openExtension,
-              child: Text(tr(context, "연장 결제"),
+              onPressed: _extensionPaymentPaused ? null : _openExtension,
+              child: Text(
+                  tr(context,
+                      _extensionPaymentPaused ? "준비중" : "연장 결제"),
                   style: TextStyle(fontFamily: "Jalnan")),
             ),
           ] else if (fixed && existing == null) ...[

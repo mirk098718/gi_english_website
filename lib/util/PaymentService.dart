@@ -36,6 +36,7 @@ class PaymentService {
     List<WeeklySlot> fixedSlots = const [],
     JuniorLevel? juniorLevel,
   }) async {
+    if (OnlineCourse.isPaymentPaused(course.id, plan: plan)) return null;
     final user = AuthService.currentUser;
     if (user == null) return null;
 
@@ -103,6 +104,9 @@ class PaymentService {
   }) async {
     final user = AuthService.currentUser;
     if (user == null) return null;
+    if (OnlineCourse.isPaymentPaused(course.id, plan: OnlinePlan.bundle)) {
+      return null;
+    }
     if (course.isSpeakingProduct || course.fixedSpeakingPrice) return null;
     if (OnlineCourse.findById(course.id) == null) return null;
     if (!OnlineCourse.all.any((item) => item.id == course.id)) return null;
@@ -167,6 +171,10 @@ class PaymentService {
 
   /// 토스 결제창을 연다. (Flutter Web 전용)
   static Future<String?> requestTossPayment(PaymentOrder order) async {
+    if (OnlineCourse.isPaymentPaused(order.courseId, plan: order.plan) ||
+        (order.purpose == 'upgrade' && OnlineCourse.pauseAdultBundlePayments)) {
+      return OnlineCourse.pausedPaymentMessage;
+    }
     if (!kIsWeb) {
       // 토스 결제창 SDK는 웹(index.html)에만 있다. 앱에서는 웹 결제로 안내.
       return '결제는 웹(https://gleam-island.web.app)에서 진행해 주세요.';

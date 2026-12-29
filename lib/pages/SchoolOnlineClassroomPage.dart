@@ -626,6 +626,10 @@ class _SchoolOnlineClassroomPageState extends State<SchoolOnlineClassroomPage> {
   }
 
   void _openExtension(EnrollmentRecord enrollment) {
+    if (OnlineCourse.isPaymentPaused(enrollment.courseId,
+        plan: enrollment.plan)) {
+      return;
+    }
     MenuUtil.push(
       context,
       AppRoutes.checkoutPath(
@@ -842,8 +846,17 @@ class _SchoolOnlineClassroomPageState extends State<SchoolOnlineClassroomPage> {
                   backgroundColor: Palette.secondaryDark,
                   foregroundColor: Palette.white,
                 ),
-                onPressed: () => _openExtension(enrollment),
-                child: Text(tr(context, "연장 결제"),
+                onPressed: OnlineCourse.isPaymentPaused(course.id,
+                        plan: enrollment.plan)
+                    ? null
+                    : () => _openExtension(enrollment),
+                child: Text(
+                    tr(
+                        context,
+                        OnlineCourse.isPaymentPaused(course.id,
+                                plan: enrollment.plan)
+                            ? "준비중"
+                            : "연장 결제"),
                     style: TextStyle(fontFamily: "Jalnan")),
               ),
             ),

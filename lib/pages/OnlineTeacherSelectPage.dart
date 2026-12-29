@@ -56,9 +56,16 @@ class _OnlineTeacherSelectPageState extends State<OnlineTeacherSelectPage> {
   DateTime _startDate = FixedWeeklySchedule.dateOnly(DateTime.now());
   final GlobalKey _fixedTimeKey = GlobalKey();
 
+  bool get _paymentPaused =>
+      OnlineCourse.isPaymentPaused(widget.course.id, plan: widget.plan);
+
   @override
   void initState() {
     super.initState();
+    if (_paymentPaused) {
+      _loading = false;
+      return;
+    }
     _loadTeachers();
   }
 
@@ -176,6 +183,7 @@ class _OnlineTeacherSelectPageState extends State<OnlineTeacherSelectPage> {
   }
 
   Future<void> _startPayment() async {
+    if (_paymentPaused) return;
     if (AuthService.currentUser == null) {
       MenuUtil.go(context, AppRoutes.login);
       return;
@@ -569,6 +577,40 @@ class _OnlineTeacherSelectPageState extends State<OnlineTeacherSelectPage> {
 
   Widget content() {
     final course = widget.course;
+    if (_paymentPaused) {
+      return Container(
+        alignment: Alignment.topLeft,
+        width: double.maxFinite,
+        padding: EdgeInsets.all(20),
+        color: Palette.white,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              course.localizedName(context, widget.plan),
+              style: TextStyle(fontFamily: 'Jalnan', fontSize: 20),
+            ),
+            SizedBox(height: 12),
+            Text(
+              tr(context, OnlineCourse.pausedPaymentMessage),
+              style: TextStyle(fontFamily: 'NotoSansKR', fontSize: 13),
+            ),
+            SizedBox(height: 20),
+            SizedBox(
+              width: double.maxFinite,
+              height: 52,
+              child: ElevatedButton(
+                onPressed: null,
+                child: Text(
+                  tr(context, '준비중'),
+                  style: TextStyle(fontFamily: 'Jalnan', fontSize: 15),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     return Container(
       alignment: Alignment.topLeft,
       width: double.maxFinite,

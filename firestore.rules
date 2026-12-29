@@ -610,9 +610,22 @@ service cloud.firestore {
       allow read: if isOwner()
         || (isLoggedIn() && resource.data.userId == request.auth.uid);
 
+      // 주니어 과정, 재원생 프리토킹, 성인 인강 및 인강+화상 패키지는 결제를 준비 중이다.
       allow create: if isLoggedIn()
         && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status == 'pending';
+        && request.resource.data.status == 'pending'
+        && !(request.resource.data.get('courseId', '') is string
+          && (request.resource.data.get('courseId', '').matches('junior_.*')
+            || request.resource.data.get('courseId', '') == 'enrolled_free_talk'
+            || (request.resource.data.get('courseId', '') in [
+                  'beginner_phonics',
+                  'basic_grammar_speaking',
+                  'intermediate_grammar_speaking',
+                  'business_english',
+                  'advanced_premium_speaking'
+                ]
+              && request.resource.data.get('plan', '') != 'speaking')))
+        && request.resource.data.get('purpose', 'new') != 'upgrade';
 
       // 회원: 본인 pending 주문의 토스 인증 결과(authorized)만 갱신 가능
       allow update: if isOwner()

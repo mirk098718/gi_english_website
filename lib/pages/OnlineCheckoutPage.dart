@@ -82,7 +82,14 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
     setState(() => _myPayments = list);
   }
 
+  bool get _paymentPaused {
+    final selected = _selected;
+    return selected != null &&
+        OnlineCourse.isPaymentPaused(_courseForPlan(selected).id, plan: _plan);
+  }
+
   void _goTeacherSelect() {
+    if (_paymentPaused) return;
     if (AuthService.currentUser == null) {
       MenuUtil.go(context, AppRoutes.login);
       return;
@@ -123,6 +130,7 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
   }
 
   Future<void> _paySelected() async {
+    if (_paymentPaused) return;
     if (AuthService.currentUser == null) {
       MenuUtil.go(context, AppRoutes.login);
       return;
@@ -162,6 +170,7 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
   }
 
   Future<void> _payExtension() async {
+    if (_paymentPaused) return;
     if (AuthService.currentUser == null) {
       MenuUtil.go(context, AppRoutes.login);
       return;
@@ -184,6 +193,8 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
         AppRoutes.teacherSelectPath(
           courseId: course.id,
           extend: true,
+          plan: _plan,
+          sessions: course.sessionsFor(_plan, sessions: _speakingSessions),
         ),
       );
       return;
@@ -301,7 +312,24 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
                 color: Palette.grey600),
           ),
           SizedBox(height: 24),
-          if (!loggedIn) ...[
+          if (!loggedIn && (_selected?.paymentPaused ?? false)) ...[
+            _summaryCard(_selected!),
+            SizedBox(height: 20),
+            _pausedPaymentButton(),
+          ] else if (!loggedIn) ...[
+            if (!widget.extendEnrollment) ...[
+              Text(tr(context, "상품 선택"),
+                  style: TextStyle(fontFamily: "Jalnan", fontSize: 15)),
+              SizedBox(height: 12),
+              _planSwitcher(),
+              SizedBox(height: 24),
+            ],
+            if (_paymentPaused) ...[
+              _summaryCard(_selected!),
+              SizedBox(height: 20),
+              _pausedPaymentButton(),
+              SizedBox(height: 24),
+            ],
             Container(
               width: double.maxFinite,
               padding: EdgeInsets.all(20),
@@ -363,44 +391,47 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
             SizedBox(height: 24),
             if (_selected != null) _summaryCard(_selected!),
             SizedBox(height: 20),
-            SizedBox(
-              width: double.maxFinite,
-              height: 52,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Palette.secondaryDark,
-                  foregroundColor: Palette.white,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                ),
-                onPressed: _paying
-                    ? null
-                    : (widget.extendEnrollment &&
-                            _plan == OnlinePlan.lecture
-                        ? _paySelected
-                        : (widget.extendEnrollment &&
-                                !(_selected?.fixedSpeakingPrice ?? false) &&
-                                _plan != OnlinePlan.lecture
-                            ? _payExtension
-                            : _goTeacherSelect)),
-                icon: Icon(Icons.arrow_forward, color: Palette.white),
-                label: Text(
-                  tr(
-                    context,
-                    _paying
-                        ? "결제창 여는 중..."
-                        : (widget.extendEnrollment &&
-                                !(_selected?.fixedSpeakingPrice ?? false)
-                            ? "연장 결제하기"
-                            : (!widget.extendEnrollment &&
-                                    _plan == OnlinePlan.lecture
-                                ? "인강 결제하기"
-                                : "다음 · 원어민 강사 선택")),
+            if (_paymentPaused)
+              _pausedPaymentButton()
+            else
+              SizedBox(
+                width: double.maxFinite,
+                height: 52,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Palette.secondaryDark,
+                    foregroundColor: Palette.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8)),
                   ),
-                  style: TextStyle(fontFamily: "Jalnan", fontSize: 15),
+                  onPressed: _paying
+                      ? null
+                      : (widget.extendEnrollment &&
+                              _plan == OnlinePlan.lecture
+                          ? _paySelected
+                          : (widget.extendEnrollment &&
+                                  !(_selected?.fixedSpeakingPrice ?? false) &&
+                                  _plan != OnlinePlan.lecture
+                              ? _payExtension
+                              : _goTeacherSelect)),
+                  icon: Icon(Icons.arrow_forward, color: Palette.white),
+                  label: Text(
+                    tr(
+                      context,
+                      _paying
+                          ? "결제창 여는 중..."
+                          : (widget.extendEnrollment &&
+                                  !(_selected?.fixedSpeakingPrice ?? false)
+                              ? "연장 결제하기"
+                              : (!widget.extendEnrollment &&
+                                      _plan == OnlinePlan.lecture
+                                  ? "인강 결제하기"
+                                  : "다음 · 원어민 강사 선택")),
+                    ),
+                    style: TextStyle(fontFamily: "Jalnan", fontSize: 15),
+                  ),
                 ),
               ),
-            ),
             SizedBox(height: 32),
             Text(tr(context, "내 결제 내역"),
                 style: TextStyle(fontFamily: "Jalnan", fontSize: 15)),
@@ -415,6 +446,30 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
           SizedBox(height: 40),
         ],
       ),
+    );
+  }
+
+  Widget _pausedPaymentButton() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          tr(context, OnlineCourse.pausedPaymentMessage),
+          style: TextStyle(fontFamily: 'NotoSansKR', fontSize: 13),
+        ),
+        SizedBox(height: 12),
+        SizedBox(
+          width: double.maxFinite,
+          height: 52,
+          child: ElevatedButton(
+            onPressed: null,
+            child: Text(
+              tr(context, '준비중'),
+              style: TextStyle(fontFamily: 'Jalnan', fontSize: 15),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

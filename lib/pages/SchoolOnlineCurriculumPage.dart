@@ -119,6 +119,7 @@ class _SchoolOnlineCurriculumPageState
   }
 
   void _goTeacherSelect() {
+    if (OnlineCourse.pauseAdultBundlePayments) return;
     if (AuthService.currentUser == null) {
       MenuUtil.go(context, AppRoutes.login);
       return;
@@ -145,7 +146,7 @@ class _SchoolOnlineCurriculumPageState
   }
 
   Future<void> _payLecture() async {
-    if (_lecturePaying) return;
+    if (_lecturePaying || OnlineCourse.pauseAdultLecturePayments) return;
     if (AuthService.currentUser == null) {
       MenuUtil.go(context, AppRoutes.login);
       return;
@@ -493,7 +494,12 @@ class _SchoolOnlineCurriculumPageState
           ),
           SizedBox(height: 4),
           Text(
-            tr(context, '인강과 퀴즈를 바로 결제합니다.'),
+            tr(
+              context,
+              OnlineCourse.pauseAdultLecturePayments
+                  ? OnlineCourse.pausedPaymentMessage
+                  : '인강과 퀴즈를 바로 결제합니다.',
+            ),
             style: TextStyle(
               fontFamily: 'NotoSansKR',
               fontSize: 13,
@@ -502,16 +508,35 @@ class _SchoolOnlineCurriculumPageState
             ),
           ),
           SizedBox(height: 12),
-          _applyButton(
-            label: _lecturePaying
-                ? tr(context, '결제창 여는 중...')
-                : tf(context, '{p0} 결제하기', {
-                    'p0': _lectureCourse?.lecturePriceLabel ?? '',
-                  }).trim(),
-            onPressed: _lecturePaying ? null : _payLecture,
-            color: Palette.primary,
-            icon: Icons.payment,
-          ),
+          if (OnlineCourse.pauseAdultLecturePayments)
+            SizedBox(
+              width: double.maxFinite,
+              height: 52,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                onPressed: null,
+                icon: Icon(Icons.payment, color: Palette.grey600),
+                label: Text(
+                  tr(context, '준비중'),
+                  style: TextStyle(fontFamily: 'Jalnan', fontSize: 15),
+                ),
+              ),
+            )
+          else
+            _applyButton(
+              label: _lecturePaying
+                  ? tr(context, '결제창 여는 중...')
+                  : tf(context, '{p0} 결제하기', {
+                      'p0': _lectureCourse?.lecturePriceLabel ?? '',
+                    }).trim(),
+              onPressed: _lecturePaying ? null : _payLecture,
+              color: Palette.primary,
+              icon: Icons.payment,
+            ),
         ],
       ),
     );
@@ -628,6 +653,17 @@ class _SchoolOnlineCurriculumPageState
             ),
           ),
           SizedBox(height: 20),
+          if (OnlineCourse.pauseAdultBundlePayments) ...[
+            Text(
+              tr(context, OnlineCourse.pausedPaymentMessage),
+              style: TextStyle(
+                fontFamily: 'NotoSansKR',
+                fontSize: 13,
+                color: Palette.grey600,
+              ),
+            ),
+            SizedBox(height: 12),
+          ],
           SizedBox(
             width: double.maxFinite,
             height: 52,
@@ -639,10 +675,21 @@ class _SchoolOnlineCurriculumPageState
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              onPressed: _goTeacherSelect,
-              icon: Icon(Icons.arrow_forward, color: Palette.white),
+              onPressed:
+                  OnlineCourse.pauseAdultBundlePayments ? null : _goTeacherSelect,
+              icon: Icon(
+                Icons.arrow_forward,
+                color: OnlineCourse.pauseAdultBundlePayments
+                    ? Palette.grey600
+                    : Palette.white,
+              ),
               label: Text(
-                tr(context, "다음 · 원어민 강사 선택"),
+                tr(
+                  context,
+                  OnlineCourse.pauseAdultBundlePayments
+                      ? "준비중"
+                      : "다음 · 원어민 강사 선택",
+                ),
                 style: TextStyle(fontFamily: 'Jalnan', fontSize: 15),
               ),
             ),

@@ -216,6 +216,33 @@ class OnlineCourse {
 
   bool get isJuniorCourse => id.startsWith('junior_');
 
+  /// 주니어 과정은 당분간 관리자가 직접 배정한다. 결제를 다시 열 때 false로 바꾼다.
+  static const bool pauseJuniorPayments = true;
+  static const String pausedPaymentMessage =
+      '현재 온라인 결제를 준비 중입니다. 수강을 원하시면 관리자에게 문의해 주세요.';
+
+  /// 성인 인강+화상 패키지도 당분간 관리자가 직접 배정한다.
+  static const bool pauseAdultBundlePayments = true;
+
+  /// 성인 인강만 듣는 과정도 준비 중이라 결제를 닫아 둔다.
+  static const bool pauseAdultLecturePayments = true;
+
+  static bool isPaymentPaused(String courseId, {String? plan}) {
+    if (pauseJuniorPayments &&
+        (courseId.startsWith('junior_') ||
+            courseId == EnrolledFreeTalk.courseId)) {
+      return true;
+    }
+    if (plan == null || !all.any((course) => course.id == courseId)) {
+      return false;
+    }
+    final kind = OnlinePlan.resolve(stored: plan, courseId: courseId);
+    if (kind == OnlinePlan.lecture) return pauseAdultLecturePayments;
+    return pauseAdultBundlePayments && kind == OnlinePlan.bundle;
+  }
+
+  bool get paymentPaused => isPaymentPaused(id);
+
   /// 관리자 수업 배정 드롭다운 라벨. 주니어는 상품명이 같아 부제로 구분한다.
   String get assignMenuLabel {
     if (isJuniorCourse) return '글리머 주니어 · $subtitle';
