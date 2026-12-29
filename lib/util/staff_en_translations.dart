@@ -2,6 +2,14 @@
 // Korean source strings are the lookup keys.
 const Map<String, String> staffEnTranslations = {
   "Google Meet 화상수업 링크": "Google Meet video-class link",
+  "여기에 Google Meet 링크를 붙여넣으세요": "Paste your Google Meet link here",
+  "붙여넣기": "Paste",
+  "클립보드를 읽지 못했습니다. 입력칸을 누른 뒤 Ctrl+V 또는 Cmd+V로 붙여넣어 주세요.": "Couldn't read the clipboard. Click the box and press Ctrl+V or Cmd+V.",
+  "저장을 누르면 이 링크가 등록됩니다.": "Press Save to register this link.",
+  "저장을 누르면 등록된 링크가 삭제됩니다.": "Press Save to remove the saved link.",
+  "아직 등록된 링크가 없습니다.": "No link is registered yet.",
+  "저장된 링크입니다.": "This link is saved.",
+  "Google Meet 링크를 저장하지 못했습니다. 다시 시도해 주세요.": "Couldn't save the Google Meet link. Please try again.",
   "Google Meet 화상수업 링크: 미등록": "Google Meet video-class link: not set",
   "강사 Google 계정으로 만든 Meet 링크를 넣어 주세요. 강사와 수강생이 이 링크로 수업에 입장합니다.": "Enter a Meet link created with your Google account. You and your students will join classes through this link.",
   "Google Meet에서 링크 만들기": "Create a link in Google Meet",

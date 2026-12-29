@@ -730,7 +730,9 @@ class _TeacherRosterViewState extends State<TeacherRosterView> {
           nickname: nickname,
           photoBytes: photoBytes,
           photoFileName: photoBytes == null ? null : 'photo.jpg',
-          googleMeetUrl: meetLink == previousMeetLink ? null : meetLink,
+          googleMeetUrl: meetLink.isEmpty && previousMeetLink.isEmpty
+              ? null
+              : meetLink,
         );
       },
     );

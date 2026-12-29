@@ -120,6 +120,7 @@ class _ProfileEditDialogState extends State<ProfileEditDialog> {
       return;
     }
     if (widget.googleMeetUrl != null) {
+      FocusScope.of(context).unfocus();
       final meetLink = GoogleMeet.normalize(_meetCtrl.text);
       if (meetLink == null) {
         _toast(GoogleMeet.invalidMessage);
@@ -211,7 +212,11 @@ class _ProfileEditDialogState extends State<ProfileEditDialog> {
               ),
               if (widget.googleMeetUrl != null) ...[
                 SizedBox(height: 16),
-                GoogleMeetField(controller: _meetCtrl, enabled: !_saving),
+                GoogleMeetField(
+                  controller: _meetCtrl,
+                  enabled: !_saving,
+                  savedUrl: widget.googleMeetUrl!,
+                ),
               ],
             ],
           ),

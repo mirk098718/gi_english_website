@@ -87,6 +87,34 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('Meet field keeps its label outside and shows save status', (
+    tester,
+  ) async {
+    final ctrl = TextEditingController();
+    addTearDown(ctrl.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: GoogleMeetField(controller: ctrl)),
+      ),
+    );
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.decoration?.labelText, isNull);
+    expect(find.text('아직 등록된 링크가 없습니다.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), _link);
+    await tester.pump();
+    expect(find.text('저장을 누르면 이 링크가 등록됩니다.'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: GoogleMeetField(controller: ctrl, savedUrl: _link),
+        ),
+      ),
+    );
+    expect(find.text('저장된 링크입니다.'), findsOneWidget);
+    expect(find.text(_link), findsOneWidget);
+  });
+
   testWidgets('student profile dialog has no Meet field', (tester) async {
     await openDialog(tester, onSaved: () {});
     expect(find.byType(GoogleMeetField), findsNothing);

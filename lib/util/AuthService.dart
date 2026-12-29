@@ -423,7 +423,13 @@ class AuthService {
         if (meetLink != null) GoogleMeet.field: meetLink,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      if (meetLink != null) GoogleMeet.rememberLink(teacherUid, meetLink);
+      if (meetLink != null) {
+        final stored = await GoogleMeet.tryLoad(teacherUid);
+        if (stored != null && stored != meetLink) {
+          return 'Google Meet 링크를 저장하지 못했습니다. 다시 시도해 주세요.';
+        }
+        GoogleMeet.rememberLink(teacherUid, meetLink);
+      }
 
       final isOwnerTeacher = docIsOwner(data);
       final profileId = OnlineNativeTeacher.profileIdFor(
@@ -2235,7 +2241,13 @@ class AuthService {
         if (meetLink != null) GoogleMeet.field: meetLink,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      if (meetLink != null) GoogleMeet.rememberLink(teacherUid, meetLink);
+      if (meetLink != null) {
+        final stored = await GoogleMeet.tryLoad(teacherUid);
+        if (stored != null && stored != meetLink) {
+          return 'Google Meet 링크를 저장하지 못했습니다. 다시 시도해 주세요.';
+        }
+        GoogleMeet.rememberLink(teacherUid, meetLink);
+      }
       await _saveBankAccount(
         teacherUid: teacherUid,
         bankName: bankName,

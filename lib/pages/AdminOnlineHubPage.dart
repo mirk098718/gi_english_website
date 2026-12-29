@@ -2665,6 +2665,7 @@ class _TeacherEditDialogState extends State<_TeacherEditDialog> {
       _showError(phoneError);
       return;
     }
+    FocusScope.of(context).unfocus();
     final meetLink = GoogleMeet.normalize(_meetCtrl.text);
     if (meetLink == null) {
       _showError(GoogleMeet.invalidMessage);
@@ -2698,7 +2699,8 @@ class _TeacherEditDialogState extends State<_TeacherEditDialog> {
         photoBytes: _newPhoto,
         photoFileName: _newPhoto == null ? null : 'teacher.jpg',
         password: _passwordCtrl.text.trim(),
-        googleMeetUrl: meetLink == GoogleMeet.fromProfile(widget.teacher)
+        googleMeetUrl: meetLink.isEmpty &&
+                GoogleMeet.fromProfile(widget.teacher).isEmpty
             ? null
             : meetLink,
       );
@@ -2735,6 +2737,12 @@ class _TeacherEditDialogState extends State<_TeacherEditDialog> {
                     color: Palette.grey600),
               ),
               SizedBox(height: 16),
+              GoogleMeetField(
+                controller: _meetCtrl,
+                enabled: !_saving,
+                savedUrl: GoogleMeet.fromProfile(widget.teacher),
+              ),
+              SizedBox(height: 12),
               Row(
                 children: [
                   _adminTeacherCirclePhoto(
@@ -2787,8 +2795,6 @@ class _TeacherEditDialogState extends State<_TeacherEditDialog> {
                 ),
               ),
               SizedBox(height: 12),
-              GoogleMeetField(controller: _meetCtrl, enabled: !_saving),
-              SizedBox(height: 8),
               TextField(
                 controller: _lessonFeeCtrl,
                 keyboardType: TextInputType.number,
@@ -3772,6 +3778,22 @@ class _AdminTeacherTabState extends State<AdminTeacherTab> {
                                             : Palette.secondaryDark)),
                               ),
                           ],
+                        ),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.only(left: 4, right: 4, bottom: 8),
+                        child: Text(
+                          GoogleMeet.fromProfile(t).isEmpty
+                              ? tr(context, 'Google Meet 화상수업 링크: 미등록')
+                              : 'Google Meet: ${GoogleMeet.fromProfile(t)}',
+                          style: TextStyle(
+                            fontFamily: 'NotoSansKR',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: GoogleMeet.fromProfile(t).isEmpty
+                                ? Palette.danger
+                                : Palette.secondaryDark,
+                          ),
                         ),
                       ),
                       Padding(
