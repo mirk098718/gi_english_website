@@ -21,7 +21,7 @@ import 'package:gi_english_website/util/Palette.dart';
 import 'package:gi_english_website/util/PaymentService.dart';
 import 'package:gi_english_website/util/QuizResultBridge.dart';
 import 'package:gi_english_website/util/QuizResultService.dart';
-import 'package:gi_english_website/util/JitsiJoin.dart';
+import 'package:gi_english_website/util/GoogleMeet.dart';
 import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/UrlIUtil.dart';
@@ -832,37 +832,15 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
     return null;
   }
 
+  /// 강사가 수업을 시작할 때 회차에 저장한 Google Meet 링크.
   String _joinUrlForBooking(WeekBooking booking) {
-    final courseId = booking.courseId.isNotEmpty
-        ? booking.courseId
-        : widget.course.id;
-    if (booking.meetingBookingId.trim().isNotEmpty) {
-      return EnrollmentService.meetingUrlForBooking(
-        courseId: courseId,
-        bookingId: booking.id,
-        meetingBookingId: booking.meetingBookingId,
-      );
-    }
     final session = _sessionForBooking(booking);
-    if (session != null && session.meetingUrl.trim().isNotEmpty) {
-      return session.meetingUrl;
-    }
-    return EnrollmentService.meetingUrlForBooking(
-      courseId: courseId,
-      bookingId: booking.id,
-    );
+    return session == null ? '' : GoogleMeet.linkOf(session.meetingUrl);
   }
 
   bool _canJoinBooking(WeekBooking booking) {
     if (!booking.isConfirmed) return false;
-    final session = _sessionForBooking(booking);
-    if (session == null) return false;
-    // meetingUrl이 비어 있어도 예약 기준 URL로 입장할 수 있다.
-    if (session.cancelled || session.isFinished || session.isStale) {
-      return false;
-    }
-    if (!session.isLiveNow) return false;
-    return _joinUrlForBooking(booking).trim().isNotEmpty;
+    return _sessionForBooking(booking)?.canStudentJoin ?? false;
   }
 
   bool _showLockedJoin(WeekBooking booking) {
@@ -873,15 +851,15 @@ class _OnlineCourseDetailPageState extends State<OnlineCourseDetailPage>
     return session.isWaitingForStart;
   }
 
-  String get _meetingDisplayName {
-    return (AuthService.currentUser?.displayName ?? '').trim();
-  }
-
-  void _openStudentMeeting(String url) {
-    JitsiJoin.open(
-      url,
-      asHost: false,
-      displayName: _meetingDisplayName,
+  Future<void> _openStudentMeeting(String url) async {
+    final opened = await GoogleMeet.openStudent(url);
+    if (opened || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(tr(context, GoogleMeet.studentMissingMessage),
+            style: TextStyle(fontFamily: "NotoSansKR")),
+        backgroundColor: Palette.danger,
+      ),
     );
   }
 

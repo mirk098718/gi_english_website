@@ -3,8 +3,10 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
 import 'package:gi_english_website/util/AuthService.dart';
+import 'package:gi_english_website/util/GoogleMeet.dart';
 import 'package:gi_english_website/util/Palette.dart';
 import 'package:gi_english_website/util/ProfilePhotoPicker.dart';
+import 'package:gi_english_website/widget/GoogleMeetField.dart';
 import 'package:gi_english_website/widget/ProfileAvatar.dart';
 
 /// 수강생·강사가 닉네임과 프로필 사진을 직접 고르는 창.
@@ -19,6 +21,10 @@ class ProfileEditDialog extends StatefulWidget {
     Uint8List? photoBytes,
   }) onSave;
 
+  /// null이 아니면 강사용 Google Meet 링크 칸을 보여 준다.
+  final String? googleMeetUrl;
+  final ValueSetter<String>? onGoogleMeetChanged;
+
   const ProfileEditDialog({
     Key? key,
     this.title = '프로필 수정',
@@ -28,6 +34,8 @@ class ProfileEditDialog extends StatefulWidget {
     this.helperText =
         '로그인은 이메일 그대로 두고, 수업과 목록에는 닉네임과 사진이 보입니다.',
     required this.onSave,
+    this.googleMeetUrl,
+    this.onGoogleMeetChanged,
   }) : super(key: key);
 
   static Future<bool> show(
@@ -42,6 +50,8 @@ class ProfileEditDialog extends StatefulWidget {
       required String nickname,
       Uint8List? photoBytes,
     }) onSave,
+    String? googleMeetUrl,
+    ValueSetter<String>? onGoogleMeetChanged,
   }) async {
     final saved = await showDialog<bool>(
       context: context,
@@ -53,6 +63,8 @@ class ProfileEditDialog extends StatefulWidget {
         photoUrl: photoUrl,
         helperText: helperText,
         onSave: onSave,
+        googleMeetUrl: googleMeetUrl,
+        onGoogleMeetChanged: onGoogleMeetChanged,
       ),
     );
     return saved == true;
@@ -64,6 +76,7 @@ class ProfileEditDialog extends StatefulWidget {
 
 class _ProfileEditDialogState extends State<ProfileEditDialog> {
   late final TextEditingController _nicknameCtrl;
+  late final TextEditingController _meetCtrl;
   Uint8List? _newPhoto;
   bool _saving = false;
 
@@ -71,11 +84,13 @@ class _ProfileEditDialogState extends State<ProfileEditDialog> {
   void initState() {
     super.initState();
     _nicknameCtrl = TextEditingController(text: widget.nickname);
+    _meetCtrl = TextEditingController(text: widget.googleMeetUrl ?? '');
   }
 
   @override
   void dispose() {
     _nicknameCtrl.dispose();
+    _meetCtrl.dispose();
     super.dispose();
   }
 
@@ -103,6 +118,14 @@ class _ProfileEditDialogState extends State<ProfileEditDialog> {
     if (nicknameError != null) {
       _toast(nicknameError);
       return;
+    }
+    if (widget.googleMeetUrl != null) {
+      final meetLink = GoogleMeet.normalize(_meetCtrl.text);
+      if (meetLink == null) {
+        _toast(GoogleMeet.invalidMessage);
+        return;
+      }
+      widget.onGoogleMeetChanged?.call(meetLink);
     }
     setState(() => _saving = true);
     final error = await widget.onSave(
@@ -186,6 +209,10 @@ class _ProfileEditDialogState extends State<ProfileEditDialog> {
                   border: OutlineInputBorder(),
                 ),
               ),
+              if (widget.googleMeetUrl != null) ...[
+                SizedBox(height: 16),
+                GoogleMeetField(controller: _meetCtrl, enabled: !_saving),
+              ],
             ],
           ),
         ),

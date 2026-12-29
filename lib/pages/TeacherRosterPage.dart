@@ -10,7 +10,7 @@ import 'package:gi_english_website/util/LessonFeedbackService.dart';
 import 'package:gi_english_website/util/LessonRatingService.dart';
 import 'package:gi_english_website/util/Palette.dart';
 import 'package:gi_english_website/util/PhoneUtil.dart';
-import 'package:gi_english_website/util/JitsiJoin.dart';
+import 'package:gi_english_website/util/GoogleMeet.dart';
 import 'package:gi_english_website/pages/AdminTeacherScheduleTab.dart';
 import 'package:gi_english_website/widget/AdminContentWidth.dart';
 import 'package:gi_english_website/widget/TeacherMonthLessonSummary.dart';
@@ -162,6 +162,13 @@ class _TeacherRosterViewState extends State<TeacherRosterView> {
     }
     final teacherUid = teacher?['uid']?.toString() ?? '';
     if (teacherUid.isNotEmpty) {
+      final meetLink = await GoogleMeet.tryLoad(teacherUid);
+      if (meetLink != null) {
+        teacher = Map<String, dynamic>.from(teacher!)
+          ..[GoogleMeet.field] = meetLink;
+      } else {
+        GoogleMeet.remember(teacher);
+      }
       await AuthService.syncCardPaidStudents(teacherUid);
     }
     final members = teacherUid.isEmpty
@@ -313,22 +320,13 @@ class _TeacherRosterViewState extends State<TeacherRosterView> {
       return;
     }
     setState(() => _busy = true);
-    final url = EnrollmentService.meetingUrlForBooking(
-      courseId: booking.courseId,
-      bookingId: booking.id,
-      meetingBookingId: booking.meetingBookingId,
-    );
-    final session = _sessionFor(booking);
-    final openUrl = booking.meetingBookingId.trim().isNotEmpty
-        ? url
-        : (session != null && session.meetingUrl.trim().isNotEmpty)
-            ? session.meetingUrl
-            : url;
-    await JitsiJoin.open(
-      openUrl,
-      asHost: true,
-      displayName: _writerName,
-    );
+    final openUrl = await GoogleMeet.openForTeacher(_teacherUid);
+    if (!mounted) return;
+    if (openUrl == null) {
+      setState(() => _busy = false);
+      _toast(GoogleMeet.missingMessage, error: true);
+      return;
+    }
     final error = await EnrollmentService.setSessionLive(
       sessionId: _sessionIdFor(booking),
       isLive: true,
@@ -595,13 +593,25 @@ class _TeacherRosterViewState extends State<TeacherRosterView> {
                 color: Palette.grey500),
           ),
           if (_canWrite) ...[
+            SizedBox(height: 8),
+            Text(
+              GoogleMeet.fromProfile(_teacher).isEmpty
+                  ? tr(context, "Google Meet 화상수업 링크: 미등록")
+                  : "Google Meet: ${GoogleMeet.fromProfile(_teacher)}",
+              style: TextStyle(
+                  fontFamily: "NotoSansKR",
+                  fontSize: 12,
+                  color: GoogleMeet.fromProfile(_teacher).isEmpty
+                      ? Palette.danger
+                      : Palette.grey500),
+            ),
             SizedBox(height: 14),
             Align(
               alignment: Alignment.centerLeft,
               child: OutlinedButton.icon(
                 onPressed: _busy ? null : _editDisplayProfile,
                 icon: Icon(Icons.edit_outlined, size: 18),
-                label: Text(tr(context, "닉네임·사진 수정"),
+                label: Text(tr(context, "프로필 수정"),
                     style: TextStyle(fontFamily: "NotoSansKR")),
               ),
             ),
@@ -699,9 +709,13 @@ class _TeacherRosterViewState extends State<TeacherRosterView> {
     final teacher = _teacher ?? {};
     final uid = _teacherUid;
     if (uid.isEmpty) return;
+    final previousMeetLink = GoogleMeet.fromProfile(teacher);
+    var meetLink = previousMeetLink;
     final saved = await ProfileEditDialog.show(
       context,
-      title: tr(context, '닉네임·사진 수정'),
+      title: tr(context, '프로필 수정'),
+      googleMeetUrl: meetLink,
+      onGoogleMeetChanged: (value) => meetLink = value,
       email: teacher['email']?.toString() ?? '',
       nickname: teacher['nickname']?.toString() ?? '',
       photoUrl: AuthService.profilePhotoUrl(teacher),
@@ -716,6 +730,7 @@ class _TeacherRosterViewState extends State<TeacherRosterView> {
           nickname: nickname,
           photoBytes: photoBytes,
           photoFileName: photoBytes == null ? null : 'photo.jpg',
+          googleMeetUrl: meetLink == previousMeetLink ? null : meetLink,
         );
       },
     );

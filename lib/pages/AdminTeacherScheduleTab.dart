@@ -19,7 +19,7 @@ import 'package:gi_english_website/util/ScheduleZone.dart';
 import 'package:gi_english_website/util/PhoneUtil.dart';
 import 'package:gi_english_website/util/TeacherPayroll.dart';
 import 'package:gi_english_website/util/TeacherScheduleService.dart';
-import 'package:gi_english_website/util/JitsiJoin.dart';
+import 'package:gi_english_website/util/GoogleMeet.dart';
 import 'package:gi_english_website/util/LessonMaterialService.dart';
 import 'package:gi_english_website/widget/AdminTeacherReplaceDialog.dart';
 import 'package:gi_english_website/widget/LessonMaterialPanel.dart';
@@ -234,6 +234,13 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
             : await EnrollmentService.staffWeekBookings(
                 mineOnly: !widget.showAllBookings,
               );
+    await GoogleMeet.preload([
+      uid,
+      if (isOwner)
+        for (final booking in bookings)
+          if (booking.isConfirmed)
+            _meetTeacherFor(booking, isOwner: isOwner, uid: uid),
+    ]);
     final bookingIds = bookings.map((b) => b.id);
     final ratings = uid.isEmpty
         ? <LessonRating>[]
@@ -751,21 +758,23 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
       return;
     }
 
-    final url = EnrollmentService.meetingUrlForBooking(
-      courseId: booking.courseId,
-      bookingId: booking.id,
-      meetingBookingId: booking.meetingBookingId,
+    // 팝업 차단을 피하려고 미리 읽어 둔 링크를 클릭 직후 바로 연다.
+    final url = await GoogleMeet.openForTeacher(
+      _meetTeacherFor(booking, isOwner: _isOwner, uid: _teacherUid),
     );
+    if (!mounted) return;
+    if (url == null) {
+      _toast(GoogleMeet.missingMessage, error: true);
+      return;
+    }
     _toast(tf(context, '{p0} 화상수업을 엽니다.', {'p0': booking.memberName.isEmpty ? tr(context, '수강생'): booking.memberName}));
-    // 팝업 차단을 피하려고 클릭 직후 바로 URL을 연다.
-    await JitsiJoin.open(url, asHost: true);
 
     final sessionId = booking.sessionId.trim().isNotEmpty
         ? booking.sessionId.trim()
         : EnrollmentService.sessionDocIdForBooking(booking.id);
     final profile = await AuthService.currentStaffProfile();
     final hostName = (profile?['name'] ?? '').toString().trim();
-    await EnrollmentService.setSessionLive(
+    final error = await EnrollmentService.setSessionLive(
       sessionId: sessionId,
       isLive: true,
       hostName: hostName,
@@ -778,6 +787,22 @@ class _AdminTeacherScheduleTabState extends State<AdminTeacherScheduleTab> {
       meetingUrl: url,
       memberName: booking.memberName,
       weekNumber: booking.weekNumber,
+    );
+    if (error != null && mounted) _toast(error, error: true);
+  }
+
+  String _meetTeacherFor(
+    WeekBooking booking, {
+    required bool isOwner,
+    required String uid,
+  }) {
+    final allBookings = widget.schoolOverview ||
+        (widget.showAllBookings && widget.teacherUid.isEmpty);
+    return GoogleMeet.teacherForBooking(
+      booking,
+      staffUid: isOwner ? (AuthService.currentUser?.uid ?? uid) : uid,
+      isOwner: isOwner,
+      viewingUid: allBookings ? '' : uid,
     );
   }
 

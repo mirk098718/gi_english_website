@@ -1,6 +1,12 @@
 // English copy for the operator and teacher screens.
 // Korean source strings are the lookup keys.
 const Map<String, String> staffEnTranslations = {
+  "Google Meet 화상수업 링크": "Google Meet video-class link",
+  "Google Meet 화상수업 링크: 미등록": "Google Meet video-class link: not set",
+  "강사 Google 계정으로 만든 Meet 링크를 넣어 주세요. 강사와 수강생이 이 링크로 수업에 입장합니다.": "Enter a Meet link created with your Google account. You and your students will join classes through this link.",
+  "Google Meet에서 링크 만들기": "Create a link in Google Meet",
+  "Google Meet 링크를 https://meet.google.com/abc-defg-hij 형식으로 입력해 주세요.": "Enter a Google Meet link like https://meet.google.com/abc-defg-hij.",
+  "Google Meet 화상수업 링크가 없습니다. 강사 프로필 수정에서 링크를 먼저 등록해 주세요.": "No Google Meet link is set. Add one in the teacher profile first.",
   "진행": "Held",
   "{p0}회": "{p0} classes",
   "수당": "Pay",
@@ -427,7 +433,7 @@ const Map<String, String> staffEnTranslations = {
   "수업 진행 순서": "How a class runs",
   "1) 예약을 컨펌하면 회차가 자동으로 만들어집니다. 필요하면 아래에서 직접 등록할 수도 있습니다.\n2) 수업 시간에 ‘호스트로 입장’을 누르면 강사가 회의실에 들어가고, 수강생 입장 버튼도 함께 열립니다.\n3) 수업을 직접 끄려면 ‘수업 종료’를 누릅니다.": "1) Confirming a booking creates the class. You can also add one below.\n2) At class time, Join as host puts you in the room and opens the student's join button.\n3) Press End class when you want to close it yourself.",
   "1) 스케줄에서 예약을 컨펌하면 이 목록에 회차가 자동으로 생성됩니다.\n2) 수업 5분 전에 강사와 수강생 휴대폰으로 알림 문자가 갑니다.\n3) ‘호스트로 입장’을 누르면 수강생도 바로 들어올 수 있습니다.\n4) 수업이 끝나면 ‘수업 종료’를 누릅니다.": "1) Confirming a booking on the schedule adds the class here.\n2) Five minutes before class, you and the student get a text.\n3) Join as host lets the student in right away.\n4) When class is over, press End class.",
-  "※ 방을 여는 사람은 호스트로 바로 들어갑니다. Google 로그인은 처음 한 번만 하면 다음부터 기억됩니다. 수강생은 로그인 없이 입장합니다. Google Meet·Zoom을 쓰려면 아래 회의 주소 칸에 붙여넣으세요.": "The person who opens the room enters as host. Google sign-in is remembered after the first time. Students enter without signing in. For Google Meet or Zoom, paste the meeting link below.",
+  "강사 프로필에 등록한 Google Meet 링크로 화상수업이 열립니다.": "Video classes open with the Google Meet link saved in the teacher profile.",
   "새 회차 등록": "Add a class",
   "회차": "Class",
   "회차 제목": "Class title",

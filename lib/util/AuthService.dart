@@ -10,6 +10,7 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:gi_english_website/class/OnlineNativeTeacher.dart';
 import 'package:gi_english_website/class/TeacherClassBands.dart';
 import 'package:gi_english_website/firebase_options.dart';
+import 'package:gi_english_website/util/GoogleMeet.dart';
 import 'package:gi_english_website/util/PhoneUtil.dart';
 import 'package:gi_english_website/util/TeacherPhotoStore.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -385,10 +386,16 @@ class AuthService {
     required String nickname,
     Uint8List? photoBytes,
     String? photoFileName,
+    String? googleMeetUrl,
   }) async {
     if (teacherUid.isEmpty) return '로그인 정보가 없습니다.';
     final nicknameError = validateNickname(nickname);
     if (nicknameError != null) return nicknameError;
+    String? meetLink;
+    if (googleMeetUrl != null) {
+      meetLink = GoogleMeet.normalize(googleMeetUrl);
+      if (meetLink == null) return GoogleMeet.invalidMessage;
+    }
     try {
       final adminRef = _firestore.collection('admins').doc(teacherUid);
       final adminSnap = await adminRef.get();
@@ -413,8 +420,10 @@ class AuthService {
       await adminRef.set({
         'nickname': trimmedNickname,
         'photoUrl': photoUrl,
+        if (meetLink != null) GoogleMeet.field: meetLink,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      if (meetLink != null) GoogleMeet.rememberLink(teacherUid, meetLink);
 
       final isOwnerTeacher = docIsOwner(data);
       final profileId = OnlineNativeTeacher.profileIdFor(
@@ -2160,10 +2169,16 @@ class AuthService {
     Uint8List? photoBytes,
     String? photoFileName,
     String? password,
+    String? googleMeetUrl,
   }) async {
     try {
       final trimmed = name.trim();
       if (trimmed.isEmpty) return '강사 이름을 입력해주세요.';
+      String? meetLink;
+      if (googleMeetUrl != null) {
+        meetLink = GoogleMeet.normalize(googleMeetUrl);
+        if (meetLink == null) return GoogleMeet.invalidMessage;
+      }
       final phoneError = PhoneUtil.validate(phone);
       if (phoneError != null) return phoneError;
       if (nickname != null) {
@@ -2217,8 +2232,10 @@ class AuthService {
         'bankName': FieldValue.delete(),
         'bankAccount': FieldValue.delete(),
         'accountHolder': FieldValue.delete(),
+        if (meetLink != null) GoogleMeet.field: meetLink,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
+      if (meetLink != null) GoogleMeet.rememberLink(teacherUid, meetLink);
       await _saveBankAccount(
         teacherUid: teacherUid,
         bankName: bankName,

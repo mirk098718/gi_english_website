@@ -6,7 +6,7 @@ import 'package:gi_english_website/widget/StudentJoinButton.dart';
 
 OnlineSession _session({
   bool isLive = false,
-  String meetingUrl = 'https://meet.jit.si/room',
+  String meetingUrl = 'https://meet.google.com/abc-defg-hij',
   DateTime? startedAt,
   DateTime? endedAt,
 }) {
@@ -56,10 +56,19 @@ void main() {
       expect(ended.isWaitingForStart, isFalse);
     });
 
-    test('stays closed without a meeting url', () {
-      final missing = _session(meetingUrl: '  ');
+    test('waits for the teacher even before a meeting url is stored', () {
+      final missing = _session(meetingUrl: '');
       expect(missing.canStudentJoin, isFalse);
-      expect(missing.isWaitingForStart, isFalse);
+      expect(missing.isWaitingForStart, isTrue);
+    });
+
+    test('does not send students to an old Jitsi room', () {
+      final old = _session(
+        isLive: true,
+        startedAt: DateTime.now(),
+        meetingUrl: 'https://meet.jit.si/room',
+      );
+      expect(old.canStudentJoin, isFalse);
     });
   });
 
@@ -76,7 +85,7 @@ void main() {
       ),
     ));
 
-    final button = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    final button = tester.widget<ElevatedButton>(find.byWidgetPredicate((w) => w is ElevatedButton));
     expect(button.onPressed, isNull);
     expect(
       button.style?.backgroundColor?.resolve({WidgetState.disabled}),
@@ -86,7 +95,7 @@ void main() {
       button.style?.foregroundColor?.resolve({WidgetState.disabled}),
       Palette.grey600,
     );
-    await tester.tap(find.byType(ElevatedButton), warnIfMissed: false);
+    await tester.tap(find.byWidgetPredicate((w) => w is ElevatedButton), warnIfMissed: false);
     await tester.pump();
     expect(taps, 0);
     expect(find.text('입장하기'), findsOneWidget);
@@ -105,7 +114,7 @@ void main() {
       ),
     ));
 
-    final button = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+    final button = tester.widget<ElevatedButton>(find.byWidgetPredicate((w) => w is ElevatedButton));
     expect(button.onPressed, isNotNull);
     expect(button.style?.backgroundColor?.resolve({}), Palette.success);
     expect(button.style?.foregroundColor?.resolve({}), Palette.white);

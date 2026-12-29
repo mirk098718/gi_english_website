@@ -677,7 +677,13 @@ service cloud.firestore {
           && request.auth.uid == userId
           && request.resource.data.diff(resource.data).affectedKeys()
               .hasOnly(['name', 'nickname', 'intro', 'nationality',
-                        'photoUrl', 'phone', 'updatedAt']));
+                        'photoUrl', 'phone', 'googleMeetUrl', 'updatedAt'])
+          && (!request.resource.data.diff(resource.data).affectedKeys()
+                  .hasAny(['googleMeetUrl'])
+            || request.resource.data.googleMeetUrl == ''
+            || (request.resource.data.googleMeetUrl is string
+              && request.resource.data.googleMeetUrl
+                  .matches('https://meet[.]google[.]com/([a-z]{3}-[a-z]{4}-[a-z]{3}|lookup/[A-Za-z0-9_-]{1,80})'))));
 
       allow delete: if false;
     }

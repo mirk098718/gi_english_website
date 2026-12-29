@@ -15,6 +15,7 @@ import 'package:gi_english_website/class/OnlinePlan.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
 import 'package:gi_english_website/util/AuthService.dart';
 import 'package:gi_english_website/util/FixedWeeklySchedule.dart';
+import 'package:gi_english_website/util/GoogleMeet.dart';
 import 'package:gi_english_website/util/PhoneUtil.dart';
 import 'package:gi_english_website/util/TeacherScheduleService.dart';
 import 'package:gi_english_website/util/UrlIUtil.dart';
@@ -50,9 +51,6 @@ import 'package:gi_english_website/util/UrlIUtil.dart';
 class EnrollmentService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   static final FirebaseStorage _storage = FirebaseStorage.instance;
-
-  /// 화상수업 링크가 따로 등록되지 않은 경우 사용하는 기본 Jitsi 회의실.
-  static const String _jitsiBaseUrl = 'https://meet.jit.si';
 
   /// 관리자 강사 배정(members.teacherId)과 결제 시 선택한 강사를 수강 기록에 합친다.
   static void _applyAssignedTeacher(
@@ -852,38 +850,6 @@ class EnrollmentService {
     return lessons;
   }
 
-  /// 과정의 화상수업 입장 주소.
-  static Future<String> meetingUrl(String courseId) async {
-    try {
-      final doc =
-          await _firestore.collection('online_courses').doc(courseId).get();
-
-      if (doc.exists) {
-        final url = doc.data()?['meetingUrl']?.toString();
-        if (url != null && url.isNotEmpty) return url;
-      }
-    } catch (e) {
-      print('화상수업 링크 조회 오류: $e');
-    }
-
-    return defaultMeetingUrl(courseId);
-  }
-
-  static String defaultMeetingUrl(String courseId) {
-    final roomName = 'GleamIsland-$courseId';
-    return '$_jitsiBaseUrl/$roomName';
-  }
-
-  static String meetingUrlForBooking({
-    required String courseId,
-    required String bookingId,
-    String meetingBookingId = '',
-  }) {
-    final roomBookingId =
-        meetingBookingId.trim().isNotEmpty ? meetingBookingId.trim() : bookingId;
-    return '$_jitsiBaseUrl/GleamIsland-$courseId-$roomBookingId';
-  }
-
   // ----- 회차별 화상수업 -----
 
   /// 과정의 화상수업 회차 목록 (회차 순).
@@ -1038,11 +1004,8 @@ class EnrollmentService {
         'courseId': courseId,
         'title': titleParts.join(' · '),
         'order': order,
-        'meetingUrl': meetingUrlForBooking(
-          courseId: courseId,
-          bookingId: bookingId,
-          meetingBookingId: data['meetingBookingId']?.toString() ?? '',
-        ),
+        // 강사가 시작할 때 강사 프로필의 Google Meet 링크가 들어간다.
+        'meetingUrl': '',
         'isLive': false,
         if (scheduled != null) 'scheduledAt': Timestamp.fromDate(scheduled),
         'bookingId': bookingId,
@@ -1148,7 +1111,7 @@ class EnrollmentService {
     }
   }
 
-  /// 화상수업 회차 생성. meetingUrl이 비어 있으면 과정별 기본 Jitsi 방을 회차별로 만든다.
+  /// 화상수업 회차 생성. 비워 두면 시작할 때 강사 프로필의 Google Meet 링크를 쓴다.
   static Future<String?> addSession({
     required String courseId,
     required String title,
@@ -1160,9 +1123,8 @@ class EnrollmentService {
       if (title.trim().isEmpty) return '회차 제목을 입력해주세요.';
       if (order <= 0) return '회차 번호는 1 이상이어야 합니다.';
 
-      final url = meetingUrl.trim().isEmpty
-          ? '$_jitsiBaseUrl/GleamIsland-$courseId-$order'
-          : meetingUrl.trim();
+      final url = GoogleMeet.normalize(meetingUrl);
+      if (url == null) return GoogleMeet.invalidMessage;
 
       await _firestore.collection('online_sessions').add({
         'courseId': courseId,
@@ -1211,9 +1173,8 @@ class EnrollmentService {
     DateTime? scheduledAt,
   }) async {
     try {
-      final url = meetingUrl.trim().isEmpty
-          ? '$_jitsiBaseUrl/GleamIsland-$courseId-$order'
-          : meetingUrl.trim();
+      final url = GoogleMeet.normalize(meetingUrl);
+      if (url == null) return null;
 
       final ref = await _firestore.collection('online_sessions').add({
         'courseId': courseId,
@@ -1274,23 +1235,21 @@ class EnrollmentService {
         final resolvedBookingId = bookingId.trim().isNotEmpty
             ? bookingId.trim()
             : (existingData['bookingId']?.toString() ?? '');
-        final resolvedMeetingUrl = meetingUrl.trim().isNotEmpty
-            ? meetingUrl.trim()
-            : (existingData['meetingUrl']?.toString() ?? '').trim().isNotEmpty
-                ? (existingData['meetingUrl']?.toString() ?? '').trim()
-                : (resolvedCourseId.isNotEmpty && resolvedBookingId.isNotEmpty
-                    ? meetingUrlForBooking(
-                        courseId: resolvedCourseId,
-                        bookingId: resolvedBookingId,
-                      )
-                    : '');
+        var resolvedMeetingUrl = GoogleMeet.linkOf(meetingUrl);
+        if (resolvedMeetingUrl.isEmpty) {
+          resolvedMeetingUrl = await GoogleMeet.resolveForSession(
+            OnlineSession.fromMap(sessionId, {
+              ...existingData,
+              if (teacherId.trim().isNotEmpty) 'teacherId': teacherId.trim(),
+            }),
+          );
+        }
+        if (resolvedMeetingUrl.isEmpty) return GoogleMeet.missingMessage;
         if (resolvedCourseId.isNotEmpty) payload['courseId'] = resolvedCourseId;
         if (resolvedBookingId.isNotEmpty) {
           payload['bookingId'] = resolvedBookingId;
         }
-        if (resolvedMeetingUrl.isNotEmpty) {
-          payload['meetingUrl'] = resolvedMeetingUrl;
-        }
+        payload['meetingUrl'] = resolvedMeetingUrl;
         if (userId.trim().isNotEmpty) payload['userId'] = userId.trim();
         if (teacherId.trim().isNotEmpty) {
           payload['teacherId'] = teacherId.trim();
@@ -2097,19 +2056,6 @@ class EnrollmentService {
     for (final record in records) {
       if (record.isActive) continue;
       await removeEnrollment(record.id);
-    }
-  }
-
-  static Future<String?> saveMeetingUrl(String courseId, String url) async {
-    try {
-      await _firestore.collection('online_courses').doc(courseId).set({
-        'meetingUrl': url.trim(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-      return null;
-    } catch (e) {
-      print('화상수업 링크 저장 오류: $e');
-      return '화상수업 링크 저장에 실패했습니다.';
     }
   }
 
@@ -3996,10 +3942,7 @@ class EnrollmentService {
                 '화상수업',
               ].join(' · '),
               'order': number,
-              'meetingUrl': meetingUrlForBooking(
-                courseId: course.id,
-                bookingId: bookingId,
-              ),
+              'meetingUrl': '',
               'isLive': false,
               if (scheduled != null)
                 'scheduledAt': Timestamp.fromDate(scheduled),
@@ -5339,13 +5282,13 @@ class OnlineSession {
   /// 강사가 시작을 눌러 수업 중일 때만 입장할 수 있다.
   bool get canStudentJoin {
     if (cancelled || isFinished || isStale) return false;
-    if (meetingUrl.trim().isEmpty) return false;
+    if (GoogleMeet.linkOf(meetingUrl).isEmpty) return false;
     return isLiveNow;
   }
 
   /// 일정은 있으나 강사가 아직 시작하지 않음. 입장 버튼은 회색으로 둔다.
   bool get isWaitingForStart {
-    if (cancelled || meetingUrl.trim().isEmpty) return false;
+    if (cancelled) return false;
     if (isFinished || isStale || isLiveNow) return false;
     return true;
   }

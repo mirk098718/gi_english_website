@@ -83,6 +83,7 @@ class UrlUtil {
     final uri = resolveLaunchUri(url);
     final host = uri.host.toLowerCase();
     return host.contains('meet.jit.si') ||
+        host == 'meet.google.com' ||
         host.contains('tosspayments.com') ||
         host.contains('map.naver.com');
   }

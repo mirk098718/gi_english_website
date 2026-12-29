@@ -28,7 +28,8 @@ import 'package:gi_english_website/pages/AdminPaymentTab.dart';
 import 'package:gi_english_website/pages/AdminPromoPopupTab.dart';
 import 'package:gi_english_website/pages/StudentDetailPage.dart';
 import 'package:gi_english_website/pages/TeacherRosterPage.dart';
-import 'package:gi_english_website/util/JitsiJoin.dart';
+import 'package:gi_english_website/util/GoogleMeet.dart';
+import 'package:gi_english_website/widget/GoogleMeetField.dart';
 import 'package:gi_english_website/widget/AdminFixedScheduleDialog.dart';
 import 'package:gi_english_website/widget/AdminTeacherReplaceDialog.dart';
 import 'package:gi_english_website/widget/StudentLearningProgressPanel.dart';
@@ -1402,6 +1403,7 @@ class _AdminEnrollmentTabState extends State<AdminEnrollmentTab> {
         courseTitle: courseTitle,
         hostName: _adminName,
         nextOrderHint: record.completedSessions + 1,
+        teacherUid: record.nativeTeacherUid,
       ),
     );
     if (!mounted) return;
@@ -1739,12 +1741,14 @@ class _ClassControlDialog extends StatefulWidget {
   final String courseTitle;
   final String hostName;
   final int nextOrderHint;
+  final String teacherUid;
 
   const _ClassControlDialog({
     required this.courseId,
     required this.courseTitle,
     required this.hostName,
     required this.nextOrderHint,
+    this.teacherUid = '',
   });
 
   @override
@@ -1755,6 +1759,8 @@ class _ClassControlDialogState extends State<_ClassControlDialog> {
   List<OnlineSession> _sessions = [];
   bool _loading = true;
   bool _working = false;
+  String _staffUid = '';
+  bool _isOwner = false;
 
   @override
   void initState() {
@@ -1762,9 +1768,22 @@ class _ClassControlDialogState extends State<_ClassControlDialog> {
     _load();
   }
 
+  String _meetTeacher([OnlineSession? session]) => GoogleMeet.teacherForSession(
+        session,
+        staffUid: _staffUid,
+        isOwner: _isOwner,
+        fallbackUid: widget.teacherUid,
+      );
+
   Future<void> _load() async {
     setState(() => _loading = true);
     final sessions = await EnrollmentService.sessions(widget.courseId);
+    _staffUid = await AuthService.currentStaffUid();
+    _isOwner = await AuthService.isAdmin();
+    await GoogleMeet.preload([
+      _meetTeacher(),
+      if (_isOwner) ...sessions.map(_meetTeacher),
+    ]);
     if (!mounted) return;
     setState(() {
       _sessions = sessions;
@@ -1783,7 +1802,16 @@ class _ClassControlDialogState extends State<_ClassControlDialog> {
 
   /// 다음 회차를 만들고 곧바로 수업을 시작한다.
   Future<void> _createAndStart() async {
+    final teacherUid = _meetTeacher();
     setState(() => _working = true);
+    // 강사가 먼저 들어가고, 수강생은 같은 Google Meet 링크로 입장한다.
+    final url = await GoogleMeet.openForTeacher(teacherUid);
+    if (!mounted) return;
+    if (url == null) {
+      setState(() => _working = false);
+      _toast(GoogleMeet.missingMessage, error: true);
+      return;
+    }
 
     final nextOrder =
         _sessions.isEmpty ? widget.nextOrderHint : (_sessions.last.order + 1);
@@ -1805,6 +1833,8 @@ class _ClassControlDialogState extends State<_ClassControlDialog> {
       sessionId: sessionId,
       isLive: true,
       hostName: widget.hostName,
+      teacherId: teacherUid,
+      meetingUrl: url,
     );
     if (!mounted) return;
     setState(() => _working = false);
@@ -1817,25 +1847,45 @@ class _ClassControlDialogState extends State<_ClassControlDialog> {
     await _load();
     if (!mounted) return;
     _toast(tf(context, '{p0}회차 화상수업을 시작했습니다. 회원이 입장할 수 있습니다.', {'p0': nextOrder}));
-
-    // 강사가 호스트로 먼저 들어가야 회원이 대기 없이 참여할 수 있다.
-    final started = _sessions.firstWhere(
-      (s) => s.id == sessionId,
-      orElse: () => _sessions.last,
-    );
-    await JitsiJoin.open(
-      started.meetingUrl,
-      asHost: true,
-      displayName: widget.hostName,
-    );
   }
 
-  Future<void> _toggleLive(OnlineSession session) async {
+  Future<void> _enterAsHost(OnlineSession session) async {
+    final live = GoogleMeet.linkOf(session.meetingUrl);
+    if (session.isLiveNow && live.isNotEmpty) {
+      await GoogleMeet.openStudent(live);
+      return;
+    }
+    final url = await GoogleMeet.openForTeacher(_meetTeacher(session));
+    if (!mounted) return;
+    if (url == null) {
+      _toast(GoogleMeet.missingMessage, error: true);
+      return;
+    }
+    if (!session.isLive && !session.isFinished) {
+      await _toggleLive(session, url: url);
+    } else if (session.isLiveNow) {
+      await EnrollmentService.setSessionLive(
+        sessionId: session.id,
+        isLive: true,
+        hostName: session.hostName.isNotEmpty ? session.hostName : widget.hostName,
+        meetingUrl: url,
+      );
+      if (mounted) await _load();
+    }
+  }
+
+  Future<void> _toggleLive(OnlineSession session, {String? url}) async {
     setState(() => _working = true);
     final error = await EnrollmentService.setSessionLive(
       sessionId: session.id,
       isLive: !session.isLive,
       hostName: widget.hostName,
+      teacherId: session.isLive || session.teacherId.trim().isNotEmpty
+          ? ''
+          : _meetTeacher(session),
+      meetingUrl: session.isLive
+          ? ''
+          : (url ?? await GoogleMeet.forTeacher(_meetTeacher(session))),
     );
     if (!mounted) return;
     setState(() => _working = false);
@@ -1931,16 +1981,8 @@ class _ClassControlDialogState extends State<_ClassControlDialog> {
                               children: [
                                 IconButton(
                                   tooltip: tr(context, '호스트로 입장'),
-                                  onPressed: () async {
-                                    JitsiJoin.open(
-                                      session.meetingUrl,
-                                      asHost: true,
-                                      displayName: widget.hostName,
-                                    );
-                                    if (!session.isLive && !session.isFinished) {
-                                      await _toggleLive(session);
-                                    }
-                                  },
+                                  onPressed:
+                                      _working ? null : () => _enterAsHost(session),
                                   icon: Icon(Icons.videocam,
                                       size: 18, color: Palette.secondaryDark),
                                 ),
@@ -1990,7 +2032,6 @@ class _AdminSessionTabState extends State<AdminSessionTab> {
   OnlineCourse _selectedCourse = OnlineCourse.all.first;
   final titleController = TextEditingController();
   final orderController = TextEditingController(text: '1');
-  final meetingUrlController = TextEditingController();
   DateTime? _scheduledAt;
   List<OnlineSession> _sessions = [];
   bool _loading = true;
@@ -2012,7 +2053,6 @@ class _AdminSessionTabState extends State<AdminSessionTab> {
   void dispose() {
     titleController.dispose();
     orderController.dispose();
-    meetingUrlController.dispose();
     _ticker?.cancel();
     super.dispose();
   }
@@ -2051,6 +2091,10 @@ class _AdminSessionTabState extends State<AdminSessionTab> {
       await EnrollmentService.backfillSessionsForTeacher(uid);
       sessions = await EnrollmentService.sessionsForTeacher(uid);
     }
+    await GoogleMeet.preload([
+      _teacherUid,
+      if (_isOwner) ...sessions.map(_meetTeacher),
+    ]);
     if (!mounted) return;
     setState(() {
       _sessions = sessions;
@@ -2103,7 +2147,6 @@ class _AdminSessionTabState extends State<AdminSessionTab> {
       courseId: _selectedCourse.id,
       title: titleController.text,
       order: int.tryParse(orderController.text.trim()) ?? 0,
-      meetingUrl: meetingUrlController.text,
       scheduledAt: _scheduledAt,
     );
     if (!mounted) return;
@@ -2114,22 +2157,34 @@ class _AdminSessionTabState extends State<AdminSessionTab> {
       return;
     }
     _toast(tr(context, '화상수업 회차가 등록되었습니다.'));
-    meetingUrlController.clear();
     setState(() => _scheduledAt = null);
     await _refresh();
   }
 
+  String _meetTeacher(OnlineSession session) => GoogleMeet.teacherForSession(
+        session,
+        staffUid: _teacherUid,
+        isOwner: _isOwner,
+      );
+
   Future<void> _enterAsHost(OnlineSession session) async {
-    JitsiJoin.open(
-      session.meetingUrl,
-      asHost: true,
-      displayName: _hostName,
-    );
-    if (!session.isLive && !session.isFinished) {
+    final live = GoogleMeet.linkOf(session.meetingUrl);
+    if (session.isLiveNow && live.isNotEmpty) {
+      await GoogleMeet.openStudent(live);
+      return;
+    }
+    final url = await GoogleMeet.openForTeacher(_meetTeacher(session));
+    if (!mounted) return;
+    if (url == null) {
+      _toast(GoogleMeet.missingMessage, error: true);
+      return;
+    }
+    if ((!session.isLive && !session.isFinished) || session.isLiveNow) {
       final error = await EnrollmentService.setSessionLive(
         sessionId: session.id,
         isLive: true,
         hostName: _hostName,
+        meetingUrl: url,
       );
       if (error != null) {
         _toast(error, error: true);
@@ -2166,6 +2221,9 @@ class _AdminSessionTabState extends State<AdminSessionTab> {
       sessionId: session.id,
       isLive: !session.isLive,
       hostName: _hostName,
+      meetingUrl: session.isLive
+          ? ''
+          : await GoogleMeet.forTeacher(_meetTeacher(session)),
     );
     if (error != null) {
       _toast(error, error: true);
@@ -2247,7 +2305,7 @@ class _AdminSessionTabState extends State<AdminSessionTab> {
                 ),
                 SizedBox(height: 8),
                 Text(
-                  tr(context, '※ 방을 여는 사람은 호스트로 바로 들어갑니다. Google 로그인은 처음 한 번만 하면 다음부터 기억됩니다. 수강생은 로그인 없이 입장합니다. Google Meet·Zoom을 쓰려면 아래 회의 주소 칸에 붙여넣으세요.'),
+                  tr(context, '강사 프로필에 등록한 Google Meet 링크로 화상수업이 열립니다.'),
                   style: TextStyle(
                       fontFamily: "NotoSansKR",
                       fontSize: 12,
@@ -2314,18 +2372,6 @@ class _AdminSessionTabState extends State<AdminSessionTab> {
                   ),
                 ),
               ],
-            ),
-            SizedBox(height: 12),
-            TextField(
-              controller: meetingUrlController,
-              decoration: InputDecoration(
-                labelText: tr(context, '회의 주소 (비워두면 Jitsi 방이 자동 생성됩니다)'),
-                hintText:
-                    tr(context, 'https://meet.google.com/... 또는 https://zoom.us/j/...'),
-                border: OutlineInputBorder(),
-                filled: true,
-                fillColor: Palette.white,
-              ),
             ),
             SizedBox(height: 12),
             Row(
@@ -2451,12 +2497,14 @@ class _AdminSessionTabState extends State<AdminSessionTab> {
                     color: Palette.grey600),
               ),
             ],
+            if (GoogleMeet.linkOf(session.meetingUrl).isNotEmpty) ...[
             SizedBox(height: 6),
             Text(session.meetingUrl,
                 style: TextStyle(
                     fontFamily: "NotoSansKR",
                     fontSize: 11,
                     color: Palette.grey500)),
+            ],
             SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -2534,6 +2582,7 @@ class _TeacherEditDialogState extends State<_TeacherEditDialog> {
   late final TextEditingController _nationalityCtrl;
   late final TextEditingController _introCtrl;
   late final TextEditingController _phoneCtrl;
+  late final TextEditingController _meetCtrl;
   late final TextEditingController _bankNameCtrl;
   late final TextEditingController _bankAccountCtrl;
   late final TextEditingController _accountHolderCtrl;
@@ -2562,6 +2611,8 @@ class _TeacherEditDialogState extends State<_TeacherEditDialog> {
         TextEditingController(text: widget.teacher['intro']?.toString() ?? '');
     _phoneCtrl =
         TextEditingController(text: widget.teacher['phone']?.toString() ?? '');
+    _meetCtrl =
+        TextEditingController(text: GoogleMeet.fromProfile(widget.teacher));
     _bankNameCtrl = TextEditingController(
         text: widget.teacher['bankName']?.toString() ?? '');
     _bankAccountCtrl = TextEditingController(
@@ -2582,6 +2633,7 @@ class _TeacherEditDialogState extends State<_TeacherEditDialog> {
     _nationalityCtrl.dispose();
     _introCtrl.dispose();
     _phoneCtrl.dispose();
+    _meetCtrl.dispose();
     _bankNameCtrl.dispose();
     _bankAccountCtrl.dispose();
     _accountHolderCtrl.dispose();
@@ -2613,6 +2665,11 @@ class _TeacherEditDialogState extends State<_TeacherEditDialog> {
       _showError(phoneError);
       return;
     }
+    final meetLink = GoogleMeet.normalize(_meetCtrl.text);
+    if (meetLink == null) {
+      _showError(GoogleMeet.invalidMessage);
+      return;
+    }
     final lessonFee = int.tryParse(_lessonFeeCtrl.text.replaceAll(',', '').trim());
     final lessonFee30 =
         int.tryParse(_lessonFee30Ctrl.text.replaceAll(',', '').trim());
@@ -2641,6 +2698,9 @@ class _TeacherEditDialogState extends State<_TeacherEditDialog> {
         photoBytes: _newPhoto,
         photoFileName: _newPhoto == null ? null : 'teacher.jpg',
         password: _passwordCtrl.text.trim(),
+        googleMeetUrl: meetLink == GoogleMeet.fromProfile(widget.teacher)
+            ? null
+            : meetLink,
       );
     } catch (e) {
       error = tr(context, '강사 정보 수정 중 오류가 발생했습니다.');
@@ -2727,6 +2787,8 @@ class _TeacherEditDialogState extends State<_TeacherEditDialog> {
                 ),
               ),
               SizedBox(height: 12),
+              GoogleMeetField(controller: _meetCtrl, enabled: !_saving),
+              SizedBox(height: 8),
               TextField(
                 controller: _lessonFeeCtrl,
                 keyboardType: TextInputType.number,
@@ -3871,7 +3933,6 @@ class _AdminLessonTabState extends State<AdminLessonTab> {
   final descriptionController = TextEditingController();
   final videoUrlController = TextEditingController();
   final orderController = TextEditingController(text: '1');
-  final meetingUrlController = TextEditingController();
 
   List<OnlineLesson> _lessons = [];
   bool _loading = true;
@@ -3892,7 +3953,6 @@ class _AdminLessonTabState extends State<AdminLessonTab> {
     descriptionController.dispose();
     videoUrlController.dispose();
     orderController.dispose();
-    meetingUrlController.dispose();
     super.dispose();
   }
 
@@ -3901,11 +3961,9 @@ class _AdminLessonTabState extends State<AdminLessonTab> {
       _loading = true;
     });
     final lessons = await EnrollmentService.lessons(_selectedCourse.id);
-    final meetingUrl = await EnrollmentService.meetingUrl(_selectedCourse.id);
     if (!mounted) return;
     setState(() {
       _lessons = lessons;
-      meetingUrlController.text = meetingUrl;
       _loading = false;
     });
   }
@@ -3943,19 +4001,6 @@ class _AdminLessonTabState extends State<AdminLessonTab> {
         }
       });
     });
-  }
-
-  Future<void> _saveMeetingUrl() async {
-    setState(() {
-      _saving = true;
-    });
-    final error = await EnrollmentService.saveMeetingUrl(
-        _selectedCourse.id, meetingUrlController.text);
-    if (!mounted) return;
-    setState(() {
-      _saving = false;
-    });
-    _toast(error ?? tr(context, '화상수업 링크가 저장되었습니다.'), error: error != null);
   }
 
   Future<void> _addLesson() async {
@@ -4069,30 +4114,6 @@ class _AdminLessonTabState extends State<AdminLessonTab> {
           },
         ),
         SizedBox(height: 24),
-        Text(tr(context, '화상수업 링크'), style: TextStyle(fontFamily: "Jalnan", fontSize: 16)),
-        SizedBox(height: 8),
-        TextField(
-          controller: meetingUrlController,
-          decoration: InputDecoration(
-            labelText: tr(context, 'Jitsi / BigBlueButton 등 화상수업 URL'),
-            border: OutlineInputBorder(),
-            filled: true,
-            fillColor: Palette.white,
-          ),
-        ),
-        SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Palette.darkTeal,
-              foregroundColor: Palette.white,
-            ),
-            onPressed: _saving ? null : _saveMeetingUrl,
-            child: Text(tr(context, '화상링크 저장'), style: TextStyle(fontFamily: "Jalnan")),
-          ),
-        ),
-        Divider(height: 36),
         Text(tr(context, '강의 영상 등록'), style: TextStyle(fontFamily: "Jalnan", fontSize: 16)),
         SizedBox(height: 8),
         Text(
