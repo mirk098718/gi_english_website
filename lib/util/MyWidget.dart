@@ -1,71 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:gi_english_website/class/BusinessInfo.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
 import 'package:gi_english_website/util/Palette.dart';
 import 'package:gi_english_website/util/SiteLayout.dart';
-import 'package:gi_english_website/widget/GleamMark.dart';
 import 'package:gi_english_website/widget/HomeDailyWordBlock.dart';
+import 'package:gi_english_website/widget/SiteFooter.dart';
 
 class MyWidget {
-  static Widget footer() {
-    return Builder(builder: (context) {
-    return Container(
-        width: double.infinity,
-        color: Palette.grey900,
-        padding: EdgeInsets.symmetric(horizontal: 40, vertical: 40),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 32,
-              height: 2,
-              color: Palette.secondary,
-              margin: EdgeInsets.only(bottom: 20),
-            ),
-            GleamMark(height: 36, lightPlate: true),
-            SizedBox(height: 16),
-            Text(
-              tr(context, "글림교육"),
-              style: TextStyle(
-                  color: Palette.white,
-                  fontFamily: "NotoSansKR",
-                  fontWeight: FontWeight.w600,
-                  fontSize: 16),
-            ),
-            SizedBox(height: 4),
-            Text(
-              "Gleam Education",
-              style: TextStyle(
-                  color: Palette.grey400,
-                  fontFamily: "NotoSansKR",
-                  fontWeight: FontWeight.w500,
-                  fontSize: 13),
-            ),
-            SizedBox(
-              height: 12,
-            ),
-            Text(
-              tr(context, "경기도 파주시 해올2길 2 태산 W 타워 7층 701~703호 (다율동 1044)\n문의 : 031 942 0908\nemail : gienglish.paju@gmail.com\n사업자명 : 글림아일랜드 어학원 / 대표자명 : 김남희"),
-              style: TextStyle(
-                  color: Palette.grey400,
-                  fontFamily: "NotoSansKR",
-                  fontWeight: FontWeight.normal,
-                  fontSize: 13,
-                  height: 1.7),
-            ),
-            SizedBox(height: 24),
-            Text(
-              tr(context, "Copyright ⓒ 글림교육"),
-              style: TextStyle(
-                color: Palette.grey500,
-                fontFamily: "NotoSansKR",
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ));
-    });
-  }
+  static Widget footer() => const SiteFooter();
 
   static Widget cafeFooter() {
     return Builder(builder: (context) {
@@ -101,7 +43,7 @@ class MyWidget {
           ),
           SizedBox(height: 12),
           Text(
-            tr(context, "경기도 파주시 교하로 100번길 00, 태산W타워 7층\n문의 : 031) 949-3805  /  email : @gmail.com\n사업자명 : 글림아일랜드 어학원 / 대표자명 : 김남희\n사업자 등록번호 : 346 - 86 - 00782 제1461호\n신고번호 : J1518020200003"),
+            tr(context, BusinessInfo.footerBlock),
             style: TextStyle(
                 color: Palette.white.withValues(alpha:0.9),
                 fontFamily: "NotoSansKR",
@@ -135,25 +77,7 @@ class MyWidget {
     });
   }
 
-  static Widget mobileSchoolFooter() {
-    return Builder(builder: (context) {
-    return Container(
-      width: double.infinity,
-      color: Palette.grey900,
-      padding: EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-      child: Text(
-        tr(context, "ⓒ 글림교육"),
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          color: Palette.grey400,
-          fontFamily: "NotoSansKR",
-          fontWeight: FontWeight.w400,
-          fontSize: 12,
-        ),
-      ),
-    );
-    });
-  }
+  static Widget mobileSchoolFooter() => const SiteFooter(compact: true);
 
   static Widget mobileCafeFooter() {
     return Builder(builder: (context) {
@@ -166,13 +90,13 @@ class MyWidget {
       ),
       padding: EdgeInsets.all(16),
       child: Text(
-        tr(context, "ⓒ 글림교육"),
+        tr(context, BusinessInfo.compactBlock),
         textAlign: TextAlign.center,
         style: TextStyle(
           color: Palette.white,
           fontFamily: "NotoSansKR",
           fontWeight: FontWeight.w600,
-          fontSize: 14,
+          fontSize: 12,
         ),
       ),
     );

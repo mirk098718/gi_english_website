@@ -32,7 +32,7 @@ class _AdminPromoPopupTabState extends State<AdminPromoPopupTab> {
         ),
         const SizedBox(height: 8),
         Text(
-          tr(context, '온라인 메인(/online)과 글림아일랜드 메인(/)은 각각 따로 저장해야 합니다. 이미지를 저장하면 해당 메인에 팝업이 뜹니다.'),
+          tr(context, '글리머 화상영어 메인(/)과 학원 홈(/academy)은 각각 따로 저장해야 합니다. 이미지를 저장하면 해당 메인에 팝업이 뜹니다.'),
           style: TextStyle(
             fontFamily: 'NotoSansKR',
             fontSize: 13,

@@ -1,16 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:gi_english_website/util/AppRoutes.dart';
-import 'package:gi_english_website/util/AuthService.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/widget/GleamMark.dart';
 
-/// 로그인된 계정의 좌측 상단 로고. 온라인 메인으로 보낸다.
+/// 좌측 상단 로고. 로그인하지 않아도 글리머 화상영어 메인으로 보낸다.
 class SiteLogo {
   static void go(BuildContext context) {
-    if (AuthService.currentUser != null) {
-      MenuUtil.go(context, AppRoutes.online);
-      return;
-    }
     MenuUtil.go(context, AppRoutes.home);
   }
 

@@ -46,9 +46,6 @@ class _MobileSchoolLayoutState extends State<MobileSchoolLayout> {
       if (mounted) {
         setState(() {
           _isMemberLoggedIn = user != null;
-          if (user == null && _menu == _MobileMenu.courses) {
-            _menu = _MobileMenu.none;
-          }
         });
         _checkAdminStatus();
       }
@@ -304,7 +301,6 @@ class _MobileSchoolLayoutState extends State<MobileSchoolLayout> {
             _navLink(
               '과정',
               () => _toggleMenu(_MobileMenu.courses),
-              enabled: _isMemberLoggedIn,
               selected: _menu == _MobileMenu.courses,
               expandable: true,
             ),

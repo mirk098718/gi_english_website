@@ -50,10 +50,10 @@ class _SitePromoPopupAppHostState extends State<SitePromoPopupAppHost> {
   }
 
   SitePromoPopupTarget? _targetForPath(String path) {
-    if (path == AppRoutes.home || path.isEmpty || path == '/') {
+    if (path == AppRoutes.academy) {
       return SitePromoPopupTarget.academy;
     }
-    if (path == AppRoutes.online) {
+    if (path == AppRoutes.home || path.isEmpty || path == '/') {
       return SitePromoPopupTarget.online;
     }
     return null;

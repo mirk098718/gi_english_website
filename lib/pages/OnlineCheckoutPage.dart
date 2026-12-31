@@ -432,6 +432,41 @@ class _OnlineCheckoutPageState extends State<OnlineCheckoutPage> {
                   ),
                 ),
               ),
+            SizedBox(height: 16),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  tr(context, "결제 전에 "),
+                  style: TextStyle(
+                    fontFamily: "NotoSansKR",
+                    fontSize: 13,
+                    color: Palette.grey600,
+                  ),
+                ),
+                InkWell(
+                  onTap: () => MenuUtil.go(context, AppRoutes.refund),
+                  child: Text(
+                    tr(context, "취소·환불 규정"),
+                    style: TextStyle(
+                      fontFamily: "NotoSansKR",
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: Palette.secondaryDark,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+                Text(
+                  tr(context, "을 확인해 주세요."),
+                  style: TextStyle(
+                    fontFamily: "NotoSansKR",
+                    fontSize: 13,
+                    color: Palette.grey600,
+                  ),
+                ),
+              ],
+            ),
             SizedBox(height: 32),
             Text(tr(context, "내 결제 내역"),
                 style: TextStyle(fontFamily: "Jalnan", fontSize: 15)),

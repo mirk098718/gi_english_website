@@ -23,7 +23,7 @@ class SiteNavGroup {
 class SiteNav {
   static final List<SiteNavGroup> academyGroups = [
     SiteNavGroup('소개', [
-      SiteNavItem('학원 홈', AppRoutes.home),
+      SiteNavItem('학원 홈', AppRoutes.academy),
       SiteNavItem('교원/운영시스템 소개', AppRoutes.teachers),
       SiteNavItem('상담/오시는 길', AppRoutes.map),
     ]),
@@ -50,12 +50,8 @@ class SiteNav {
     MenuUtil.go(context, AppRoutes.home);
   }
 
-  /// 로그인 상태의 좌측 상단 로고. 온라인 메인으로 간다.
+  /// 좌측 상단 로고. 로그인 여부와 상관없이 글리머 화상영어 메인으로 간다.
   static void goLogo(BuildContext context) {
-    if (isMemberLoggedIn) {
-      MenuUtil.go(context, AppRoutes.online);
-      return;
-    }
     goHome(context);
   }
 
@@ -81,7 +77,7 @@ class SiteNav {
   }
 
   static void goAcademy(BuildContext context) {
-    MenuUtil.go(context, AppRoutes.home);
+    MenuUtil.go(context, AppRoutes.academy);
   }
 
   static void goAcademyProgram(BuildContext context) {

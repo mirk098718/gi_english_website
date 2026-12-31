@@ -22,7 +22,7 @@ class SchoolMapPage extends StatefulWidget {
 
 class _SchoolMapPageState extends State<SchoolMapPage> {
   List<ButtonState> buttonStateList = [
-    ButtonState("Gi글림아일랜드", BehaviorColor.colorOnDefault, AppRoutes.home),
+    ButtonState("Gi글림아일랜드", BehaviorColor.colorOnDefault, AppRoutes.academy),
     ButtonState("교원/운영시스템 소개", BehaviorColor.colorOnDefault, AppRoutes.teachers),
     ButtonState("상담/오시는 길", BehaviorColor.colorOnClick, AppRoutes.map),
   ];

@@ -39,9 +39,6 @@ class _WebSchoolLayoutState extends State<WebSchoolLayout> {
       if (mounted) {
         setState(() {
           _isMemberLoggedIn = user != null;
-          if (user == null && _menu == _HeaderMenu.courses) {
-            _menu = _HeaderMenu.none;
-          }
         });
         _checkAdminStatus();
       }
@@ -183,7 +180,6 @@ class _WebSchoolLayoutState extends State<WebSchoolLayout> {
                   _navItem(
                     label: '과정',
                     menu: _HeaderMenu.courses,
-                    enabled: _isMemberLoggedIn,
                   ),
                   SizedBox(width: 8),
                   _navItem(

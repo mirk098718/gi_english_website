@@ -806,7 +806,8 @@ const Map<String, String> enTranslations = {
   "일요일 아침": "Sunday early mornings",
   "일요일 점심": "Sunday midday",
   "일요일 저녁": "Sunday evenings",
-  "경기도 파주시 해올2길 2 태산 W 타워 7층 701~703호 (다율동 1044)\n문의 : 031 942 0908\nemail : gienglish.paju@gmail.com\n사업자명 : 글림아일랜드 어학원 / 대표자명 : 김남희": "7F, Units 701–703, Taesan W Tower, 2 Haeol 2-gil, Paju-si, Gyeonggi-do (Dayul-dong 1044)\nPhone: 031 942 0908\nEmail: gienglish.paju@gmail.com\nBusiness: Gleam Island Academy / Director: Namhee Kim",
+  "경기도 파주시 해올2길 2 태산 W 타워 7층 701~703호 (다율동 1044)\n문의 : 031 942 0908\nemail : gienglish.paju@gmail.com\n사업자명 : 글림아일랜드 어학원 / 대표자명 : 김남희\n사업자등록번호 : 758-92-01933": "7F, Units 701–703, Taesan W Tower, 2 Haeol 2-gil, Paju-si, Gyeonggi-do (Dayul-dong 1044)\nPhone: 031 942 0908\nEmail: gienglish.paju@gmail.com\nBusiness: Gleam Island Academy / Director: Namhee Kim\nBusiness registration number: 758-92-01933",
+  "글림아일랜드 어학원\n대표 김남희 · 사업자등록번호 758-92-01933\n경기도 파주시 해올2길 2 태산 W 타워 7층 701~703호 (다율동 1044)\n문의 031 942 0908 · gienglish.paju@gmail.com": "Gleam Island Academy\nDirector Namhee Kim · Business registration 758-92-01933\n7F, Units 701–703, Taesan W Tower, 2 Haeol 2-gil, Paju-si, Gyeonggi-do (Dayul-dong 1044)\nPhone 031 942 0908 · gienglish.paju@gmail.com",
   "본원에서는 아이들의 학업 성취와 원 생활에 대한 정보을 학부모님과 보다 가깝게 소통하기 위하여 월 정기 담임 상담 1회, 레벨업 상담 1회를 진행합니다. 또한 상담실은 언제든 열려 있으며, 원장 상담 역시 언제든 예약해주십시오.": "To stay close with parents about each child's progress and life at school, homeroom teachers meet families once a month, and there is one level-up meeting. The consultation room is always open, and you can book the director at any time.",
   "가입 후 관리자 수강 배정이 완료되면 내 강의실에서 프로그램을 이용하실 수 있습니다. 로그인은 이메일을 ID로 쓰고, 수업에서는 닉네임과 프로필 사진이 보입니다. 휴대폰 번호는 화상수업 예약이 확정되면 알림 문자를 보내는 데 사용합니다.": "After you sign up and an admin assigns your course, you can use the program in My classroom. You log in with your email as your ID. Your nickname and photo show in class. Your mobile number is used to text you when a video class is confirmed.",
   "수강생 이름": "Student name",
@@ -875,8 +876,10 @@ const Map<String, String> enTranslations = {
   "패키지 선택": "Choose a package",
   "인강을 듣고, 퀴즈로 다지고, 1:1 화상으로 실사용해봅니다.\n패키지를 고르면 인강 소장 편수와 화상 횟수가 함께 정해집니다.":
       "Watch lessons, lock them in with quizzes, then use them in 1:1 live class.\nYour package sets how many lessons you keep and how many live classes you get.",
-  "인강 {p0} · 화상 {p1} · 구매한 인강은 평생 소장합니다.":
-      "{p0} lessons · {p1} live classes · purchased lessons are yours to keep.",
+  "인강 {p0} · 화상 {p1} · 수강 기간은 결제일부터 {p2}주입니다.":
+      "{p0} lessons · {p1} live classes · access lasts {p2} weeks from payment.",
+  "인강만 상품의 수강 기간은 결제일부터 {p0}주입니다.":
+      "Lecture-only access lasts {p0} weeks from the payment date.",
   "3개월 패키지는 한 번에 신청하는 고정 금액입니다.":
       "The 3-month package is a fixed price paid up front.",
   "1개월×3 합계 {p0}": "3× monthly total {p0}",
@@ -1009,8 +1012,8 @@ const Map<String, String> enTranslations = {
   "팝업창 꾸미기": "Popup banners",
   "온라인 메인과 글림아일랜드 메인에 띄울 배너 이미지를 올리고, 클릭 시 이동할 링크를 넣을 수 있습니다.":
       "Upload banner images for the online and Gleam Island home pages, and add an optional click link.",
-  "온라인 메인(/online)과 글림아일랜드 메인(/)은 각각 따로 저장해야 합니다. 이미지를 저장하면 해당 메인에 팝업이 뜹니다.":
-      "Online (/online) and Gleam Island (/) home each need their own save. Saving an image shows the popup on that home page.",
+  "글리머 화상영어 메인(/)과 학원 홈(/academy)은 각각 따로 저장해야 합니다. 이미지를 저장하면 해당 메인에 팝업이 뜹니다.":
+      "The video English home (/) and the academy home (/academy) each need their own save. Saving an image shows the popup on that home page.",
   "온라인 메인": "Online home",
   "글림아일랜드 메인": "Gleam Island home",
   "표시": "Show",
@@ -1032,4 +1035,73 @@ const Map<String, String> enTranslations = {
   "더이상 보지 않기": "Don't show again",
   "오늘은 더이상 보지 않기": "Don't show today",
   "이미지를 불러오지 못했습니다.": "Could not load the image.",
+  "이용약관": "Terms of use",
+  "개인정보처리방침": "Privacy policy",
+  "취소·환불 규정": "Cancellation and refunds",
+  "결제 전에 ": "Please read the ",
+  "을 확인해 주세요.": " before you pay.",
+  "글림아일랜드 어학원 · 758-92-01933": "Gleam Island Academy · 758-92-01933",
+  "1. 목적": "1. Purpose",
+  "이 약관은 글림아일랜드 어학원(이하 학원)이 운영하는 사이트에서 제공하는 온라인 수업, 회원 서비스, 결제의 이용 조건을 정합니다.":
+      "These terms set the conditions for online classes, membership, and payment on the site run by Gleam Island Academy.",
+  "2. 서비스": "2. Service",
+  "학원은 단계별 영문법 인강, 인강과 원어민 화상 회화 패키지, 원어민 화상 1:1 회화, 주니어 수업, 재원생 프리토킹을 안내하고 판매합니다. 일부 상품은 준비 중이라 온라인 결제가 닫혀 있을 수 있습니다.":
+      "The academy offers leveled grammar lectures, lecture plus native live-class packages, native 1:1 speaking, junior classes, and enrolled free talk. Some products may be closed for online payment while they are being prepared.",
+  "3. 회원": "3. Members",
+  "수강은 회원 가입 후 이용합니다. 회원은 본인의 이메일과 비밀번호를 관리하고, 가입 정보가 바뀌면 수정해야 합니다. 미성년자는 보호자 이름과 연락처를 함께 등록합니다.":
+      "Classes are used after you create an account. Members keep their email and password safe and update their details when they change. Minors also register a guardian name and phone number.",
+  "4. 결제와 수강": "4. Payment and enrollment",
+  "결제가 완료되면 내 강의실에 해당 과정이 배정됩니다. 표시 금액은 해당 상품의 판매가입니다. 수강 기간과 환불은 취소·환불 규정을 따릅니다.":
+      "After payment, the course is assigned in My classroom. The listed amount is the selling price. Access periods and refunds follow the cancellation and refund rules.",
+  "5. 수업 이용": "5. Using classes",
+  "화상 수업은 예약한 시간에 진행합니다. 예약은 수업 시작 3시간 전까지 취소하거나 시간을 옮길 수 있습니다. 인강과 퀴즈는 수강 기간 안에서 이용합니다.":
+      "Live classes run at the booked time. You can cancel or move a booking until 3 hours before class. Lectures and quizzes are available during the access period.",
+  "6. 콘텐츠": "6. Content",
+  "인강, 교재, 퀴즈, 과제 자료의 권리는 학원에 있습니다. 수강생은 본인 학습을 위해서만 이용하고, 자료를 복제하거나 다른 사람에게 배포할 수 없습니다.":
+      "The academy owns the lectures, materials, quizzes, and assignments. Students may use them only for their own study and may not copy or share them.",
+  "7. 문의": "7. Contact",
+  "약관과 수강에 관한 문의는 이메일 gienglish.paju@gmail.com 또는 전화 031 942 0908으로 받습니다.":
+      "Questions about these terms or enrollment go to gienglish.paju@gmail.com or 031 942 0908.",
+  "1. 수집하는 개인정보": "1. Information we collect",
+  "회원 가입과 수강에 이름, 이메일, 비밀번호, 닉네임, 휴대폰 번호, 프로필 사진을 수집합니다. 미성년자는 보호자 이름과 보호자 연락처를 함께 받습니다. 결제 시 상품, 금액, 결제 상태가 저장됩니다. 카드 번호는 결제대행사가 처리하며 학원 서버에 저장하지 않습니다. 수업 중에는 예약, 출석, 학습 진도, 과제, 피드백, 별점이 저장됩니다.":
+      "For signup and classes we collect name, email, password, nickname, mobile number, and profile photo. Minors also provide a guardian name and phone number. Payment stores the product, amount, and payment status. Card numbers are handled by the payment processor and are not stored on the academy server. During class we store bookings, attendance, progress, assignments, feedback, and ratings.",
+  "2. 이용 목적": "2. Why we use it",
+  "수집한 정보는 회원 확인, 수업 배정과 진행, 화상 수업 예약 안내, 결제와 환불, 학습 관리, 문의 응대에 사용합니다.":
+      "We use this information to verify members, assign and run classes, send live-class booking notices, handle payment and refunds, manage learning, and answer questions.",
+  "3. 보관 기간": "3. How long we keep it",
+  "회원 정보는 탈퇴할 때까지 보관합니다. 계약과 결제 기록은 전자상거래법에 따라 5년, 소비자 불만과 분쟁 기록은 3년 보관합니다. 보관 기간이 끝나면 지체 없이 파기합니다.":
+      "Member information is kept until the account is closed. Contract and payment records are kept for 5 years under the e-commerce law, and complaint records for 3 years. After that, we destroy them without delay.",
+  "4. 처리 위탁": "4. Service providers",
+  "서비스 운영을 위해 Google Firebase에 회원·수업 데이터를 보관하고, 토스페이먼츠에 결제를 맡기며, 솔라피에 수업 안내 문자와 알림톡 발송을 맡깁니다. 위탁한 업무 범위에서만 개인정보를 처리합니다.":
+      "Member and class data is stored with Google Firebase, payments are handled by Toss Payments, and class texts and Kakao notices are sent through Solapi. These providers process personal information only for the work we assign.",
+  "5. 이용자의 권리": "5. Your rights",
+  "회원은 자신의 개인정보를 열람하고 수정을 요청할 수 있습니다. 탈퇴하면 회원 정보를 삭제합니다. 법령에 따라 보관해야 하는 결제 기록은 그 기간 동안 남습니다.":
+      "Members may view and ask to correct their personal information. Closing the account deletes member information. Payment records that the law requires us to keep stay for that period.",
+  "6. 문의": "6. Contact",
+  "개인정보 문의는 대표 김남희, 이메일 gienglish.paju@gmail.com, 전화 031 942 0908으로 받습니다.":
+      "Privacy questions go to director Namhee Kim at gienglish.paju@gmail.com or 031 942 0908.",
+  "1. 적용 범위": "1. What this covers",
+  "이 규정은 사이트에서 결제한 온라인 상품에 적용됩니다. 대상은 단계별 영문법 인강, 인강+원어민 화상 패키지, 원어민 화상 1:1 회화, 주니어 수업, 재원생 프리토킹입니다.":
+      "These rules apply to online products paid for on the site: leveled grammar lectures, lecture plus native live-class packages, native 1:1 speaking, junior classes, and enrolled free talk.",
+  "2. 수업 시작의 기준": "2. When class has started",
+  "화상 수업은 해당 회차 수업이 시작된 때를 수업 시작으로 봅니다. 인강은 강의를 처음 연 때를 수강 시작으로 봅니다. 인강+화상 패키지는 인강을 열거나 화상 수업을 시작한 때 중 빠른 때를 수업 시작으로 봅니다.":
+      "A live class has started when that session begins. A lecture course has started when the first lecture is opened. A lecture plus live-class package has started at the earlier of opening a lecture or starting a live class.",
+  "3. 수업 시작 전 전액 환불": "3. Full refund before class starts",
+  "첫 수업이 시작되기 전에 환불을 신청하면 결제 금액 전액을 환불합니다. 인강만 상품은 강의를 한 편도 열지 않은 경우, 화상이 포함된 상품은 화상 수업을 한 번도 시작하지 않고 패키지 인강도 열지 않은 경우에 전액 환불합니다.":
+      "If you ask for a refund before the first class starts, we refund the full amount. Lecture-only orders are fully refunded if no lecture has been opened. Products that include live class are fully refunded if no live class has started and, for packages, no lecture has been opened.",
+  "4. 수업 진행 후 남은 회차 환불": "4. Refund of remaining sessions after class starts",
+  "수업이 시작된 뒤에는 이미 진행한 회차를 빼고 남은 회차만 환불합니다. 환불액 = 결제 금액 × 남은 회차 ÷ 구매 회차입니다. 남은 회차 = 구매 회차 − 진행한 회차입니다. 원 단위 아래는 버립니다.\n진행한 회차는 수업이 시작된 회차입니다. 예약 시작 시각이 지났는데 수강생이 들어오지 않은 회차도 진행한 회차로 봅니다.\n인강+화상 패키지에서 인강만 연 경우에는, 연 인강 편수와 진행한 화상 회차 중 더 큰 수를 진행한 회차로 봅니다. 패키지는 인강 편수와 화상 회차가 같습니다.":
+      "After class has started, we refund only the unused sessions. Refund = amount paid × remaining sessions ÷ purchased sessions. Remaining sessions = purchased sessions − sessions already started. Amounts below 1 won are dropped.\nA started session is one whose class has begun. A booked session whose start time has passed without the student joining also counts as started.\nFor a lecture plus live-class package, if only lectures were opened, the larger of opened lectures and started live classes counts as used. Packages include the same number of lectures and live classes.",
+  "5. 인강의 수강 기간": "5. Lecture access period",
+  "인강만 상품의 수강 기간은 결제일부터 24주입니다. 이 기간 동안 해당 레벨 인강 25편과 퀴즈를 들을 수 있습니다. 기간이 끝나면 연장을 결제해야 이어서 들을 수 있습니다.\n인강만 상품을 시작한 뒤의 환불은 남은 수강 기간을 기준으로 합니다. 환불액 = 결제 금액 × 남은 일수 ÷ 전체 수강 일수(24주)입니다. 남은 일수가 없으면 환불하지 않습니다.\n인강+화상 패키지의 수강 기간은 결제일부터 구매한 회차마다 2주입니다. 예를 들어 8회 패키지는 16주입니다. 이 기간 동안 패키지에 포함된 인강과 화상 수업을 이용합니다. 기간이 지난 패키지 인강도 연장을 결제해야 이어서 들을 수 있습니다.":
+      "Lecture-only access lasts 24 weeks from the payment date. During that time you can watch the 25 lectures and quizzes for that level. After the period ends, you need to pay for an extension to continue.\nAfter a lecture-only course has started, the refund follows the remaining access period. Refund = amount paid × remaining days ÷ total access days (24 weeks). If no days remain, there is no refund.\nA lecture plus live-class package lasts 2 weeks per purchased session from the payment date. An 8-session package lasts 16 weeks. During that time you can use the included lectures and live classes. After the period ends, package lectures also need an extension payment to continue.",
+  "6. 예약 취소와 결제 환불": "6. Booking cancellation and payment refunds",
+  "화상 수업 예약은 수업 시작 3시간 전까지 취소하거나 시간을 옮길 수 있습니다. 예약을 취소하면 그 회차를 다시 신청할 수 있습니다. 예약 취소만으로 결제 금액이 환불되지는 않으며, 결제 환불은 이 규정의 남은 회차 기준으로 신청합니다.":
+      "You can cancel or move a live-class booking until 3 hours before class. Cancelling lets you request that session again. Cancelling a booking does not by itself refund the payment. A payment refund is requested under the remaining-session rules above.",
+  "7. 연장 결제": "7. Extension payments",
+  "수강 기간이 끝난 뒤 연장 결제를 하고 추가 수업을 시작하기 전이면, 그 연장 결제 금액은 전액 환불합니다. 연장한 수업을 시작한 뒤에는 남은 회차 또는 남은 기간 기준으로 환불합니다.":
+      "If you pay to extend after the access period ends, and you have not started the extra classes, that extension payment is fully refunded. After the extended classes start, the refund follows the remaining sessions or remaining period.",
+  "8. 신청 방법과 처리": "8. How to request a refund",
+  "환불은 결제한 회원 이름, 연락처, 상품명을 적어 이메일 gienglish.paju@gmail.com 또는 전화 031 942 0908으로 신청합니다. 학원은 신청을 확인한 날부터 3영업일 안에 결제 취소를 진행합니다. 카드 결제는 같은 카드로 취소되며, 카드사 반영까지는 카드사 일정에 따라 며칠이 더 걸릴 수 있습니다.":
+      "Request a refund by email at gienglish.paju@gmail.com or by phone at 031 942 0908, with the member name, contact number, and product name. We start the payment cancellation within 3 business days after we confirm the request. Card payments are cancelled on the same card, and the card company may take a few more days to show it.",
 };

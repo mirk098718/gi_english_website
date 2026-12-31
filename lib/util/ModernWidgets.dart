@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:gi_english_website/util/AppLanguage.dart';
-import 'package:gi_english_website/widget/GleamMark.dart';
+import 'package:gi_english_website/widget/SiteFooter.dart';
 import 'Palette.dart';
 
 class ModernWidgets {
@@ -326,124 +325,8 @@ class ModernWidgets {
   }
 
   // 현대적인 푸터
-  static Widget modernFooter() {
-    return Builder(builder: (context) {
-    return Container(
-      width: double.infinity,
-      color: Palette.grey900,
-      padding: EdgeInsets.symmetric(horizontal: 40, vertical: 40),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 32,
-            height: 2,
-            color: Palette.secondary,
-            margin: EdgeInsets.only(bottom: 20),
-          ),
-          GleamMark(height: 36, lightPlate: true),
-          SizedBox(height: 16),
-          Text(
-            tr(context, "글림교육"),
-            style: TextStyle(
-              color: Palette.white,
-              fontFamily: "NotoSansKR",
-              fontWeight: FontWeight.w600,
-              fontSize: 16,
-            ),
-          ),
-          SizedBox(height: 4),
-          Text(
-            "Gleam Education",
-            style: TextStyle(
-              color: Palette.grey400,
-              fontFamily: "NotoSansKR",
-              fontWeight: FontWeight.w500,
-              fontSize: 13,
-            ),
-          ),
-          SizedBox(height: 12),
-          Text(
-            tr(context, "경기도 파주시 해올2길 2 태산 W 타워 7층 701~703호 (다율동 1044)\n문의 : 031 942 0908\nemail : gienglish.paju@gmail.com\n사업자명 : 글림아일랜드 어학원 / 대표자명 : 김남희"),
-            style: TextStyle(
-              color: Palette.grey400,
-              fontFamily: "NotoSansKR",
-              fontSize: 13,
-              height: 1.7,
-            ),
-          ),
-          SizedBox(height: 24),
-          Text(
-            tr(context, "Copyright ⓒ 글림교육"),
-            style: TextStyle(
-              color: Palette.grey500,
-              fontFamily: "NotoSansKR",
-              fontSize: 12,
-            ),
-          ),
-        ],
-      ),
-    );
-    });
-  }
+  static Widget modernFooter() => const SiteFooter();
 
   // 모바일용 현대적인 푸터
-  static Widget modernMobileFooter() {
-    return Builder(builder: (context) {
-    return Container(
-      width: double.infinity,
-      color: Palette.grey900,
-      padding: EdgeInsets.all(28),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          GleamMark(height: 32, lightPlate: true),
-          SizedBox(height: 16),
-          Text(
-            tr(context, "글림교육"),
-            style: TextStyle(
-              color: Palette.white,
-              fontFamily: "NotoSansKR",
-              fontWeight: FontWeight.w700,
-              fontSize: 16,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          SizedBox(height: 4),
-          Text(
-            "Gleam Education",
-            style: TextStyle(
-              color: Palette.grey400,
-              fontFamily: "NotoSansKR",
-              fontWeight: FontWeight.w500,
-              fontSize: 13,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          SizedBox(height: 8),
-          Text(
-            tr(context, "경기도 파주시 해올2길 2 태산 W 타워 7층"),
-            style: TextStyle(
-              color: Palette.grey300,
-              fontFamily: "NotoSansKR",
-              fontSize: 12,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          SizedBox(height: 8),
-          Text(
-            tr(context, "ⓒ 글림교육"),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Palette.grey400,
-              fontFamily: "NotoSansKR",
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
-            ),
-          ),
-        ],
-      ),
-    );
-    });
-  }
+  static Widget modernMobileFooter() => const SiteFooter(compact: true);
 }

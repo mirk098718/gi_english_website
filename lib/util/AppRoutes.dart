@@ -2,6 +2,7 @@
 class AppRoutes {
   static const home = '/';
   static const online = '/online';
+  static const academy = '/academy';
   static const courses = '/courses';
   static const junior = '/junior';
   static const classroom = '/classroom';
@@ -24,6 +25,9 @@ class AppRoutes {
   static const notices = '/notices';
   static const gallery = '/gallery';
   static const faq = '/faq';
+  static const terms = '/terms';
+  static const privacy = '/privacy';
+  static const refund = '/refund';
   static const board = '/board';
   static const levelTest = '/level-test';
   static const paymentSuccess = '/payment/success';

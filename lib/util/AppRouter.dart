@@ -33,6 +33,7 @@ import 'package:gi_english_website/pages/SchoolOnlineCurriculumPage.dart';
 import 'package:gi_english_website/pages/SchoolOnlineJuniorCurriculumPage.dart';
 import 'package:gi_english_website/pages/SchoolProgramPage.dart';
 import 'package:gi_english_website/pages/SchoolTeachersPage.dart';
+import 'package:gi_english_website/pages/SitePolicyPage.dart';
 import 'package:gi_english_website/pages/WorkingAdminLoginPage.dart';
 import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:go_router/go_router.dart';
@@ -50,11 +51,15 @@ class AppRouter {
     routes: [
       GoRoute(
         path: AppRoutes.home,
-        builder: (_, __) => const SchoolAboutPage(),
+        builder: (_, __) => const SchoolMainPage(),
       ),
       GoRoute(
         path: AppRoutes.online,
-        builder: (_, __) => const SchoolMainPage(),
+        redirect: (_, __) => AppRoutes.home,
+      ),
+      GoRoute(
+        path: AppRoutes.academy,
+        builder: (_, __) => const SchoolAboutPage(),
       ),
       GoRoute(
         path: AppRoutes.courses,
@@ -201,6 +206,18 @@ class AppRouter {
         builder: (_, __) => const SchoolCommunityFAQPage(),
       ),
       GoRoute(
+        path: AppRoutes.terms,
+        builder: (_, __) => const SitePolicyPage(kind: SitePolicyKind.terms),
+      ),
+      GoRoute(
+        path: AppRoutes.privacy,
+        builder: (_, __) => const SitePolicyPage(kind: SitePolicyKind.privacy),
+      ),
+      GoRoute(
+        path: AppRoutes.refund,
+        builder: (_, __) => const SitePolicyPage(kind: SitePolicyKind.refund),
+      ),
+      GoRoute(
         path: AppRoutes.board,
         builder: (_, __) => const SchoolCommunityBoardPage(),
       ),
@@ -242,12 +259,12 @@ class AppRouter {
         builder: (_, __) => const AdminLoginPage(),
       ),
     ],
-    errorBuilder: (_, __) => const SchoolAboutPage(),
+    errorBuilder: (_, __) => const SchoolMainPage(),
   );
 
   static String? _redirectLegacyViews(BuildContext context, GoRouterState state) {
     final view = state.uri.queryParameters['view'];
-    if (view == 'online') return AppRoutes.online;
+    if (view == 'online') return AppRoutes.home;
     if (view == 'talk') return AppRoutes.letsTalk;
     if (view == 'schedule') {
       return AppRoutes.schedulePath(

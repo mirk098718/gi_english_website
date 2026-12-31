@@ -6,6 +6,7 @@ import 'package:gi_english_website/class/OnlineCourse.dart';
 import 'package:gi_english_website/class/OnlinePlan.dart';
 import 'package:gi_english_website/util/AppLanguage.dart';
 import 'package:gi_english_website/util/AuthService.dart';
+import 'package:gi_english_website/util/EnrollmentService.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/PaymentService.dart';
 import 'package:gi_english_website/util/MyWidget.dart';
@@ -454,6 +455,19 @@ class _SchoolOnlineCurriculumPageState
             '인강으로 문법 빌드업, 유용한 표현을 배우고, 퀴즈로 최종 정리합니다.\n'
             '원어민 화상은 포함되지 않습니다.',
           ),
+          SizedBox(height: 8),
+          Text(
+            tf(
+              context,
+              '인강만 상품의 수강 기간은 결제일부터 {p0}주입니다.',
+              {'p0': OnlinePlan.lectureAccessWeeks},
+            ),
+            style: TextStyle(
+              fontFamily: 'NotoSansKR',
+              fontSize: 12,
+              color: Palette.grey500,
+            ),
+          ),
           SizedBox(height: 16),
           RadioGroup<String>(
             groupValue: _lectureCourse?.id,
@@ -603,12 +617,13 @@ class _SchoolOnlineCurriculumPageState
           Text(
             tf(
               context,
-              '인강 {p0} · 화상 {p1} · 구매한 인강은 평생 소장합니다.',
+              '인강 {p0} · 화상 {p1} · 수강 기간은 결제일부터 {p2}주입니다.',
               {
                 'p0': AdultBundlePackage.bySessions(_bundleSessions)
                     .lectureLabel,
                 'p1': AdultBundlePackage.bySessions(_bundleSessions)
                     .speakingLabel,
+                'p2': EnrollmentService.deadlineWeeks(_bundleSessions),
               },
             ),
             style: TextStyle(
