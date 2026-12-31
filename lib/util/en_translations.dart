@@ -806,6 +806,8 @@ const Map<String, String> enTranslations = {
   "일요일 아침": "Sunday early mornings",
   "일요일 점심": "Sunday midday",
   "일요일 저녁": "Sunday evenings",
+  "경기도 파주시 해올2길 2 태산 W 타워 7층 701~703호 (다율동 1044)\n문의 : 031 942 0908\nemail : gienglish.paju@gmail.com\n사업자명 : 글림교육 / 대표자명 : 김남희\n사업자등록번호 : 233-08-03258": "7F, Units 701–703, Taesan W Tower, 2 Haeol 2-gil, Paju-si, Gyeonggi-do (Dayul-dong 1044)\nPhone: 031 942 0908\nEmail: gienglish.paju@gmail.com\nBusiness: Gleam Education / Director: Namhee Kim\nBusiness registration number: 233-08-03258",
+  "글림교육\n대표 김남희 · 사업자등록번호 233-08-03258\n경기도 파주시 해올2길 2 태산 W 타워 7층 701~703호 (다율동 1044)\n문의 031 942 0908 · gienglish.paju@gmail.com": "Gleam Education\nDirector Namhee Kim · Business registration 233-08-03258\n7F, Units 701–703, Taesan W Tower, 2 Haeol 2-gil, Paju-si, Gyeonggi-do (Dayul-dong 1044)\nPhone 031 942 0908 · gienglish.paju@gmail.com",
   "경기도 파주시 해올2길 2 태산 W 타워 7층 701~703호 (다율동 1044)\n문의 : 031 942 0908\nemail : gienglish.paju@gmail.com\n사업자명 : 글림아일랜드 어학원 / 대표자명 : 김남희\n사업자등록번호 : 758-92-01933": "7F, Units 701–703, Taesan W Tower, 2 Haeol 2-gil, Paju-si, Gyeonggi-do (Dayul-dong 1044)\nPhone: 031 942 0908\nEmail: gienglish.paju@gmail.com\nBusiness: Gleam Island Academy / Director: Namhee Kim\nBusiness registration number: 758-92-01933",
   "글림아일랜드 어학원\n대표 김남희 · 사업자등록번호 758-92-01933\n경기도 파주시 해올2길 2 태산 W 타워 7층 701~703호 (다율동 1044)\n문의 031 942 0908 · gienglish.paju@gmail.com": "Gleam Island Academy\nDirector Namhee Kim · Business registration 758-92-01933\n7F, Units 701–703, Taesan W Tower, 2 Haeol 2-gil, Paju-si, Gyeonggi-do (Dayul-dong 1044)\nPhone 031 942 0908 · gienglish.paju@gmail.com",
   "본원에서는 아이들의 학업 성취와 원 생활에 대한 정보을 학부모님과 보다 가깝게 소통하기 위하여 월 정기 담임 상담 1회, 레벨업 상담 1회를 진행합니다. 또한 상담실은 언제든 열려 있으며, 원장 상담 역시 언제든 예약해주십시오.": "To stay close with parents about each child's progress and life at school, homeroom teachers meet families once a month, and there is one level-up meeting. The consultation room is always open, and you can book the director at any time.",
@@ -1040,13 +1042,13 @@ const Map<String, String> enTranslations = {
   "취소·환불 규정": "Cancellation and refunds",
   "결제 전에 ": "Please read the ",
   "을 확인해 주세요.": " before you pay.",
-  "글림아일랜드 어학원 · 758-92-01933": "Gleam Island Academy · 758-92-01933",
+  "글림교육 · 233-08-03258": "Gleam Education · 233-08-03258",
   "1. 목적": "1. Purpose",
-  "이 약관은 글림아일랜드 어학원(이하 학원)이 운영하는 사이트에서 제공하는 온라인 수업, 회원 서비스, 결제의 이용 조건을 정합니다.":
-      "These terms set the conditions for online classes, membership, and payment on the site run by Gleam Island Academy.",
+  "이 약관은 글림교육(이하 회사)이 운영하는 사이트에서 제공하는 온라인 수업, 회원 서비스, 결제의 이용 조건을 정합니다.":
+      "These terms set the conditions for online classes, membership, and payment on the site run by Gleam Education.",
   "2. 서비스": "2. Service",
-  "학원은 단계별 영문법 인강, 인강과 원어민 화상 회화 패키지, 원어민 화상 1:1 회화, 주니어 수업, 재원생 프리토킹을 안내하고 판매합니다. 일부 상품은 준비 중이라 온라인 결제가 닫혀 있을 수 있습니다.":
-      "The academy offers leveled grammar lectures, lecture plus native live-class packages, native 1:1 speaking, junior classes, and enrolled free talk. Some products may be closed for online payment while they are being prepared.",
+  "글림교육은 단계별 영문법 인강, 인강과 원어민 화상 회화 패키지, 원어민 화상 1:1 회화, 주니어 수업, 재원생 프리토킹을 안내하고 판매합니다. 일부 상품은 준비 중이라 온라인 결제가 닫혀 있을 수 있습니다.":
+      "Gleam Education offers leveled grammar lectures, lecture plus native live-class packages, native 1:1 speaking, junior classes, and enrolled free talk. Some products may be closed for online payment while they are being prepared.",
   "3. 회원": "3. Members",
   "수강은 회원 가입 후 이용합니다. 회원은 본인의 이메일과 비밀번호를 관리하고, 가입 정보가 바뀌면 수정해야 합니다. 미성년자는 보호자 이름과 연락처를 함께 등록합니다.":
       "Classes are used after you create an account. Members keep their email and password safe and update their details when they change. Minors also register a guardian name and phone number.",
@@ -1057,14 +1059,14 @@ const Map<String, String> enTranslations = {
   "화상 수업은 예약한 시간에 진행합니다. 예약은 수업 시작 3시간 전까지 취소하거나 시간을 옮길 수 있습니다. 인강과 퀴즈는 수강 기간 안에서 이용합니다.":
       "Live classes run at the booked time. You can cancel or move a booking until 3 hours before class. Lectures and quizzes are available during the access period.",
   "6. 콘텐츠": "6. Content",
-  "인강, 교재, 퀴즈, 과제 자료의 권리는 학원에 있습니다. 수강생은 본인 학습을 위해서만 이용하고, 자료를 복제하거나 다른 사람에게 배포할 수 없습니다.":
-      "The academy owns the lectures, materials, quizzes, and assignments. Students may use them only for their own study and may not copy or share them.",
+  "인강, 교재, 퀴즈, 과제 자료의 권리는 글림교육에 있습니다. 수강생은 본인 학습을 위해서만 이용하고, 자료를 복제하거나 다른 사람에게 배포할 수 없습니다.":
+      "Gleam Education owns the lectures, materials, quizzes, and assignments. Students may use them only for their own study and may not copy or share them.",
   "7. 문의": "7. Contact",
   "약관과 수강에 관한 문의는 이메일 gienglish.paju@gmail.com 또는 전화 031 942 0908으로 받습니다.":
       "Questions about these terms or enrollment go to gienglish.paju@gmail.com or 031 942 0908.",
   "1. 수집하는 개인정보": "1. Information we collect",
-  "회원 가입과 수강에 이름, 이메일, 비밀번호, 닉네임, 휴대폰 번호, 프로필 사진을 수집합니다. 미성년자는 보호자 이름과 보호자 연락처를 함께 받습니다. 결제 시 상품, 금액, 결제 상태가 저장됩니다. 카드 번호는 결제대행사가 처리하며 학원 서버에 저장하지 않습니다. 수업 중에는 예약, 출석, 학습 진도, 과제, 피드백, 별점이 저장됩니다.":
-      "For signup and classes we collect name, email, password, nickname, mobile number, and profile photo. Minors also provide a guardian name and phone number. Payment stores the product, amount, and payment status. Card numbers are handled by the payment processor and are not stored on the academy server. During class we store bookings, attendance, progress, assignments, feedback, and ratings.",
+  "회원 가입과 수강에 이름, 이메일, 비밀번호, 닉네임, 휴대폰 번호, 프로필 사진을 수집합니다. 미성년자는 보호자 이름과 보호자 연락처를 함께 받습니다. 결제 시 상품, 금액, 결제 상태가 저장됩니다. 카드 번호는 결제대행사가 처리하며 글림교육 서버에 저장하지 않습니다. 수업 중에는 예약, 출석, 학습 진도, 과제, 피드백, 별점이 저장됩니다.":
+      "For signup and classes we collect name, email, password, nickname, mobile number, and profile photo. Minors also provide a guardian name and phone number. Payment stores the product, amount, and payment status. Card numbers are handled by the payment processor and are not stored on the Gleam Education server. During class we store bookings, attendance, progress, assignments, feedback, and ratings.",
   "2. 이용 목적": "2. Why we use it",
   "수집한 정보는 회원 확인, 수업 배정과 진행, 화상 수업 예약 안내, 결제와 환불, 학습 관리, 문의 응대에 사용합니다.":
       "We use this information to verify members, assign and run classes, send live-class booking notices, handle payment and refunds, manage learning, and answer questions.",
@@ -1102,6 +1104,6 @@ const Map<String, String> enTranslations = {
   "수강 기간이 끝난 뒤 연장 결제를 하고 추가 수업을 시작하기 전이면, 그 연장 결제 금액은 전액 환불합니다. 연장한 수업을 시작한 뒤에는 남은 회차 또는 남은 기간 기준으로 환불합니다.":
       "If you pay to extend after the access period ends, and you have not started the extra classes, that extension payment is fully refunded. After the extended classes start, the refund follows the remaining sessions or remaining period.",
   "8. 신청 방법과 처리": "8. How to request a refund",
-  "환불은 결제한 회원 이름, 연락처, 상품명을 적어 이메일 gienglish.paju@gmail.com 또는 전화 031 942 0908으로 신청합니다. 학원은 신청을 확인한 날부터 3영업일 안에 결제 취소를 진행합니다. 카드 결제는 같은 카드로 취소되며, 카드사 반영까지는 카드사 일정에 따라 며칠이 더 걸릴 수 있습니다.":
-      "Request a refund by email at gienglish.paju@gmail.com or by phone at 031 942 0908, with the member name, contact number, and product name. We start the payment cancellation within 3 business days after we confirm the request. Card payments are cancelled on the same card, and the card company may take a few more days to show it.",
+  "환불은 결제한 회원 이름, 연락처, 상품명을 적어 이메일 gienglish.paju@gmail.com 또는 전화 031 942 0908으로 신청합니다. 글림교육은 신청을 확인한 날부터 3영업일 안에 결제 취소를 진행합니다. 카드 결제는 같은 카드로 취소되며, 카드사 반영까지는 카드사 일정에 따라 며칠이 더 걸릴 수 있습니다.":
+      "Request a refund by email at gienglish.paju@gmail.com or by phone at 031 942 0908, with the member name, contact number, and product name. Gleam Education starts the payment cancellation within 3 business days after we confirm the request. Card payments are cancelled on the same card, and the card company may take a few more days to show it.",
 };

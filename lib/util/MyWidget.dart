@@ -43,7 +43,7 @@ class MyWidget {
           ),
           SizedBox(height: 12),
           Text(
-            tr(context, BusinessInfo.footerBlock),
+            tr(context, BusinessInfo.online.footerBlock),
             style: TextStyle(
                 color: Palette.white.withValues(alpha:0.9),
                 fontFamily: "NotoSansKR",
@@ -90,7 +90,7 @@ class MyWidget {
       ),
       padding: EdgeInsets.all(16),
       child: Text(
-        tr(context, BusinessInfo.compactBlock),
+        tr(context, BusinessInfo.online.compactBlock),
         textAlign: TextAlign.center,
         style: TextStyle(
           color: Palette.white,

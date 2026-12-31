@@ -25,13 +25,22 @@ void main() {
     );
   }
 
+  test('학원 경로는 어학원 사업자를, 온라인 경로는 글림교육을 쓴다', () {
+    expect(BusinessInfo.forPath('/').registrationNumber, '233-08-03258');
+    expect(BusinessInfo.forPath('/courses').name, '글림교육');
+    expect(BusinessInfo.forPath('/academy').registrationNumber, '758-92-01933');
+    expect(BusinessInfo.forPath('/teachers').name, '글림아일랜드 어학원');
+    expect(BusinessInfo.forPath('/notices/abc').name, '글림아일랜드 어학원');
+  });
+
   testWidgets('PC 하단에 사업자등록번호와 약관 링크가 있다', (tester) async {
     await pump(tester, MyWidget.footer());
 
-    expect(find.textContaining(BusinessInfo.registrationNumber), findsOneWidget);
-    expect(find.textContaining(BusinessInfo.name), findsOneWidget);
-    expect(find.textContaining(BusinessInfo.representative), findsOneWidget);
-    expect(find.textContaining(BusinessInfo.phone), findsOneWidget);
+    expect(find.textContaining(BusinessInfo.online.registrationNumber), findsOneWidget);
+    expect(find.textContaining(BusinessInfo.online.name), findsWidgets);
+    expect(find.textContaining(BusinessInfo.online.representative), findsOneWidget);
+    expect(find.textContaining(BusinessInfo.online.phone), findsOneWidget);
+    expect(find.textContaining(BusinessInfo.academy.registrationNumber), findsNothing);
     expect(find.text('이용약관'), findsOneWidget);
     expect(find.text('개인정보처리방침'), findsOneWidget);
     expect(find.text('취소·환불 규정'), findsOneWidget);
@@ -45,8 +54,8 @@ void main() {
 
     await pump(tester, MyWidget.mobileSchoolFooter());
 
-    expect(find.textContaining(BusinessInfo.registrationNumber), findsOneWidget);
-    expect(find.textContaining(BusinessInfo.address), findsOneWidget);
+    expect(find.textContaining(BusinessInfo.online.registrationNumber), findsOneWidget);
+    expect(find.textContaining(BusinessInfo.online.address), findsOneWidget);
     expect(find.text('이용약관'), findsOneWidget);
     expect(find.text('개인정보처리방침'), findsOneWidget);
     expect(find.text('취소·환불 규정'), findsOneWidget);
@@ -63,5 +72,6 @@ void main() {
     expect(find.textContaining('남은 회차'), findsWidgets);
     expect(find.textContaining('24주'), findsWidgets);
     expect(find.textContaining('16주'), findsWidgets);
+    expect(find.textContaining(BusinessInfo.online.registrationNumber), findsWidgets);
   });
 }

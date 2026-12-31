@@ -5,12 +5,18 @@ import 'package:gi_english_website/util/AppRoutes.dart';
 import 'package:gi_english_website/util/MenuUtil.dart';
 import 'package:gi_english_website/util/Palette.dart';
 import 'package:gi_english_website/widget/GleamMark.dart';
+import 'package:go_router/go_router.dart';
 
 /// PC와 모바일 하단에 사업자 정보와 약관 링크를 같이 보여 준다.
 class SiteFooter extends StatelessWidget {
   final bool compact;
 
   const SiteFooter({Key? key, this.compact = false}) : super(key: key);
+
+  BusinessListing _listing(BuildContext context) {
+    final path = GoRouter.maybeOf(context)?.state.uri.path ?? '/';
+    return BusinessInfo.forPath(path);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -19,6 +25,7 @@ class SiteFooter extends StatelessWidget {
   }
 
   Widget _wide(BuildContext context) {
+    final listing = _listing(context);
     return Container(
       width: double.infinity,
       color: Palette.grey900,
@@ -55,7 +62,7 @@ class SiteFooter extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            tr(context, BusinessInfo.footerBlock),
+            tr(context, listing.footerBlock),
             style: const TextStyle(
               color: Palette.grey400,
               fontFamily: 'NotoSansKR',
@@ -81,6 +88,7 @@ class SiteFooter extends StatelessWidget {
   }
 
   Widget _compact(BuildContext context) {
+    final listing = _listing(context);
     return Container(
       width: double.infinity,
       color: Palette.grey900,
@@ -88,7 +96,7 @@ class SiteFooter extends StatelessWidget {
       child: Column(
         children: [
           Text(
-            tr(context, BusinessInfo.compactBlock),
+            tr(context, listing.compactBlock),
             textAlign: TextAlign.center,
             softWrap: true,
             style: const TextStyle(

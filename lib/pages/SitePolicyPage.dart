@@ -67,7 +67,7 @@ class SitePolicyBody extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                tr(context, '${BusinessInfo.name} · ${BusinessInfo.registrationNumber}'),
+                tr(context, BusinessInfo.online.policyLabel),
                 style: const TextStyle(
                   fontFamily: 'NotoSansKR',
                   fontSize: 13,
@@ -134,14 +134,14 @@ class _PolicySection {
   const _PolicySection(this.title, this.body);
 }
 
-const _terms = [
+final _terms = [
   _PolicySection(
     '1. 목적',
-    '이 약관은 글림아일랜드 어학원(이하 학원)이 운영하는 사이트에서 제공하는 온라인 수업, 회원 서비스, 결제의 이용 조건을 정합니다.',
+    '이 약관은 글림교육(이하 회사)이 운영하는 사이트에서 제공하는 온라인 수업, 회원 서비스, 결제의 이용 조건을 정합니다.',
   ),
   _PolicySection(
     '2. 서비스',
-    '학원은 단계별 영문법 인강, 인강과 원어민 화상 회화 패키지, 원어민 화상 1:1 회화, 주니어 수업, 재원생 프리토킹을 안내하고 판매합니다. 일부 상품은 준비 중이라 온라인 결제가 닫혀 있을 수 있습니다.',
+    '글림교육은 단계별 영문법 인강, 인강과 원어민 화상 회화 패키지, 원어민 화상 1:1 회화, 주니어 수업, 재원생 프리토킹을 안내하고 판매합니다. 일부 상품은 준비 중이라 온라인 결제가 닫혀 있을 수 있습니다.',
   ),
   _PolicySection(
     '3. 회원',
@@ -157,18 +157,18 @@ const _terms = [
   ),
   _PolicySection(
     '6. 콘텐츠',
-    '인강, 교재, 퀴즈, 과제 자료의 권리는 학원에 있습니다. 수강생은 본인 학습을 위해서만 이용하고, 자료를 복제하거나 다른 사람에게 배포할 수 없습니다.',
+    '인강, 교재, 퀴즈, 과제 자료의 권리는 글림교육에 있습니다. 수강생은 본인 학습을 위해서만 이용하고, 자료를 복제하거나 다른 사람에게 배포할 수 없습니다.',
   ),
   _PolicySection(
     '7. 문의',
-    '약관과 수강에 관한 문의는 이메일 ${BusinessInfo.email} 또는 전화 ${BusinessInfo.phone}으로 받습니다.',
+    '약관과 수강에 관한 문의는 이메일 ${BusinessInfo.online.email} 또는 전화 ${BusinessInfo.online.phone}으로 받습니다.',
   ),
 ];
 
-const _privacy = [
+final _privacy = [
   _PolicySection(
     '1. 수집하는 개인정보',
-    '회원 가입과 수강에 이름, 이메일, 비밀번호, 닉네임, 휴대폰 번호, 프로필 사진을 수집합니다. 미성년자는 보호자 이름과 보호자 연락처를 함께 받습니다. 결제 시 상품, 금액, 결제 상태가 저장됩니다. 카드 번호는 결제대행사가 처리하며 학원 서버에 저장하지 않습니다. 수업 중에는 예약, 출석, 학습 진도, 과제, 피드백, 별점이 저장됩니다.',
+    '회원 가입과 수강에 이름, 이메일, 비밀번호, 닉네임, 휴대폰 번호, 프로필 사진을 수집합니다. 미성년자는 보호자 이름과 보호자 연락처를 함께 받습니다. 결제 시 상품, 금액, 결제 상태가 저장됩니다. 카드 번호는 결제대행사가 처리하며 글림교육 서버에 저장하지 않습니다. 수업 중에는 예약, 출석, 학습 진도, 과제, 피드백, 별점이 저장됩니다.',
   ),
   _PolicySection(
     '2. 이용 목적',
@@ -188,7 +188,7 @@ const _privacy = [
   ),
   _PolicySection(
     '6. 문의',
-    '개인정보 문의는 대표 ${BusinessInfo.representative}, 이메일 ${BusinessInfo.email}, 전화 ${BusinessInfo.phone}으로 받습니다.',
+    '개인정보 문의는 대표 ${BusinessInfo.online.representative}, 이메일 ${BusinessInfo.online.email}, 전화 ${BusinessInfo.online.phone}으로 받습니다.',
   ),
 ];
 
@@ -227,6 +227,6 @@ final _refund = [
   ),
   _PolicySection(
     '8. 신청 방법과 처리',
-    '환불은 결제한 회원 이름, 연락처, 상품명을 적어 이메일 ${BusinessInfo.email} 또는 전화 ${BusinessInfo.phone}으로 신청합니다. 학원은 신청을 확인한 날부터 3영업일 안에 결제 취소를 진행합니다. 카드 결제는 같은 카드로 취소되며, 카드사 반영까지는 카드사 일정에 따라 며칠이 더 걸릴 수 있습니다.',
+    '환불은 결제한 회원 이름, 연락처, 상품명을 적어 이메일 ${BusinessInfo.online.email} 또는 전화 ${BusinessInfo.online.phone}으로 신청합니다. 글림교육은 신청을 확인한 날부터 3영업일 안에 결제 취소를 진행합니다. 카드 결제는 같은 카드로 취소되며, 카드사 반영까지는 카드사 일정에 따라 며칠이 더 걸릴 수 있습니다.',
   ),
 ];
